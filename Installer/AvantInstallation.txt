@@ -1,0 +1,21 @@
+﻿Pianeta – acquisition planétaire et collimation pour NINA 3.2
+
+Pianeta sera installé dans le dossier des plugins de NINA :
+%LOCALAPPDATA%\NINA\Plugins\3.0.0\Pianeta
+
+NINA doit être fermé pendant l'installation.
+
+Après l'installation :
+1. Lance NINA, connecte ta caméra dans Équipement > Caméra (et, si tu les as, la monture et le moteur de mise
+   au point).
+2. Dans l'onglet Acquisition de NINA, affiche le panneau Pianeta (icône en forme de planète à anneau, dans la barre
+   du haut), puis clique sur « Ouvrir Pianeta ».
+3. Clique sur « Démarrer l'aperçu ». Les caméras ZWO et SVBony passent par la voie rapide (vidéo du SDK) ;
+   les autres caméras passent par NINA, plus lentement.
+
+Le manuel (Pianeta – Manuel utilisateur.pdf) est copié avec le plugin, dans le même dossier.
+
+Une mise à jour ou une désinstallation ne touche ni au journal de collimation (%LOCALAPPDATA%\NINA\Pianeta)
+ni aux réglages gardés dans le profil NINA.
+
+Désinstallation : Paramètres Windows > Applications > Pianeta (plugin NINA), NINA fermé.

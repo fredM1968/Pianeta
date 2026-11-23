@@ -1,0 +1,61 @@
+<UserControl
+    x:Class="Pianeta.Views.PianetaPanelView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    MinWidth="220">
+
+    <UserControl.Resources>
+        <!--  Planète et son anneau (même dessin que l'icône du panneau)  -->
+        <Geometry x:Key="Pianeta_PlanetGeometry">M3.5,8 A4.5,4.5 0 1 1 12.5,8 A4.5,4.5 0 1 1 3.5,8 Z M0.5,10.2 C0,9 15.5,4.6 15.5,5.8 C16,7 0.5,11.4 0.5,10.2 Z</Geometry>
+    </UserControl.Resources>
+
+    <!--  1.0.1 : même présentation que le panneau de Planitario  -->
+    <StackPanel Margin="5" Orientation="Vertical">
+        <!--  Bouton compact : icône et libellé dessous, aligné à gauche  -->
+        <Button
+            Width="96"
+            Height="76"
+            Padding="4"
+            HorizontalAlignment="Left"
+            Command="{Binding OpenCommand}"
+            ToolTip="Ouvrir la fenêtre Pianeta : acquisition planétaire et collimation">
+            <StackPanel HorizontalAlignment="Center" Orientation="Vertical">
+                <!--  L'icône prend la couleur réelle du libellé (celle que le thème de NINA donne au bouton)  -->
+                <Path
+                    Width="34"
+                    Height="34"
+                    HorizontalAlignment="Center"
+                    Data="{StaticResource Pianeta_PlanetGeometry}"
+                    Fill="{Binding Foreground, ElementName=OpenLabel}"
+                    Stretch="Uniform" />
+                <TextBlock
+                    x:Name="OpenLabel"
+                    Margin="0,4,0,0"
+                    HorizontalAlignment="Center"
+                    FontSize="11"
+                    Text="Ouvrir Pianeta"
+                    TextAlignment="Center"
+                    TextWrapping="Wrap" />
+            </StackPanel>
+        </Button>
+
+        <!--  Ouverture de la fenêtre au démarrage de NINA  -->
+        <StackPanel Margin="0,10,0,0" Orientation="Horizontal">
+            <CheckBox VerticalAlignment="Center" IsChecked="{Binding OpenOnStartup, Mode=TwoWay}" />
+            <TextBlock
+                Margin="8,0,0,0"
+                VerticalAlignment="Center"
+                Text="Lancer au démarrage" />
+        </StackPanel>
+
+        <TextBlock
+            Margin="0,10,0,0"
+            Text="{Binding CameraStatus}"
+            TextWrapping="Wrap" />
+        <TextBlock
+            Margin="0,4,0,0"
+            Opacity="0.7"
+            Text="La fenêtre utilise la caméra de l'onglet Caméra. Pas de séquence NINA pendant l'aperçu."
+            TextWrapping="Wrap" />
+    </StackPanel>
+</UserControl>
