@@ -143,7 +143,7 @@ namespace Pianeta.Ui {
                      || (IsRunning && !guideRunning && (!measuring || liveRunning) && !assistantRunning && !actionRunning));
             FocusLiveCommand = new PianetaCommand(async _ => await ToggleLiveAsync(),
                 _ => liveRunning || (IsRunning && !measuring && !actionRunning && !guideRunning && !assistantRunning));
-            SerShotCommand = new PianetaCommand(_ => StartRecording(true, 10, "Collimation"), _ => IsRunning && !IsRecording && autoCts == null);
+            SerShotCommand = new PianetaCommand(_ => StartRecording(true, 10, "Collimation"), _ => IsRunning && !IsRecording && !SeriesRunning && autoCts == null);
             StopActionCommand = new PianetaCommand(_ => StopAll(), _ => actionRunning || assistantRunning || liveRunning || guideRunning);
             UpdateComaPlot(null);
         }

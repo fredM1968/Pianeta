@@ -7,18 +7,22 @@
     <UserControl.Resources>
         <!--  Planète et son anneau (même dessin que l'icône du panneau)  -->
         <Geometry x:Key="Pianeta_PlanetGeometry">M3.5,8 A4.5,4.5 0 1 1 12.5,8 A4.5,4.5 0 1 1 3.5,8 Z M0.5,10.2 C0,9 15.5,4.6 15.5,5.8 C16,7 0.5,11.4 0.5,10.2 Z</Geometry>
+        <!--  1.12.0 : les icônes des quatre fenêtres sont dans Ui/LauncherWindow.xaml  -->
     </UserControl.Resources>
 
     <!--  1.0.1 : même présentation que le panneau de Planitario  -->
     <StackPanel Margin="5" Orientation="Vertical">
         <!--  Bouton compact : icône et libellé dessous, aligné à gauche  -->
+        <!--  1.12.0 : une seule tuile, qui ouvre la petite fenêtre de lancement (Acquisition / Collimation, Empilement,
+              Dérotation, Traitement) ; le bouton lui est passé pour qu'elle s'ouvre juste dessous  -->
         <Button
             Width="96"
             Height="76"
             Padding="4"
             HorizontalAlignment="Left"
             Command="{Binding OpenCommand}"
-            ToolTip="Ouvrir la fenêtre Pianeta : acquisition planétaire et collimation">
+            CommandParameter="{Binding RelativeSource={RelativeSource Self}}"
+            ToolTip="Ouvrir Pianeta : choisir la fenêtre Acquisition / Collimation, Empilement, Dérotation ou Traitement">
             <StackPanel HorizontalAlignment="Center" Orientation="Vertical">
                 <!--  L'icône prend la couleur réelle du libellé (celle que le thème de NINA donne au bouton)  -->
                 <Path
@@ -40,7 +44,10 @@
         </Button>
 
         <!--  Ouverture de la fenêtre au démarrage de NINA  -->
-        <StackPanel Margin="0,10,0,0" Orientation="Horizontal">
+        <StackPanel
+            Margin="0,10,0,0"
+            Orientation="Horizontal"
+            ToolTip="Ouvre la fenêtre Acquisition / Collimation à chaque démarrage de NINA">
             <CheckBox VerticalAlignment="Center" IsChecked="{Binding OpenOnStartup, Mode=TwoWay}" />
             <TextBlock
                 Margin="8,0,0,0"
@@ -55,7 +62,7 @@
         <TextBlock
             Margin="0,4,0,0"
             Opacity="0.7"
-            Text="La fenêtre utilise la caméra de l'onglet Caméra. Pas de séquence NINA pendant l'aperçu."
+            Text="La fenêtre Acquisition / Collimation utilise la caméra de l'onglet Caméra. Pas de séquence NINA pendant l'aperçu."
             TextWrapping="Wrap" />
     </StackPanel>
 </UserControl>

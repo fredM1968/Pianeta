@@ -16,11 +16,16 @@ namespace Pianeta.Ui {
         private static readonly string[] Defaults = { "AcqGain", "AcqHisto", "AcqRecord", "AcqResolution", "ColSource", "ColStar", "ColAssistant" };
 
         private readonly HashSet<string> open;
+        private readonly Action<string> save;
 
-        public FoldStates() {
-            string saved = PianetaSettings.OpenSections;
+        public FoldStates() : this(() => PianetaSettings.OpenSections, v => PianetaSettings.OpenSections = v, Defaults) { }
+
+        /// <summary>Jalon E1 : jeu de rubriques d'une autre fenêtre (Empilement), avec son propre réglage et ses rubriques ouvertes au départ.</summary>
+        public FoldStates(Func<string> load, Action<string> save, string[] defaults) {
+            this.save = save;
+            string saved = load();
             open = saved == null
-                ? new HashSet<string>(Defaults)
+                ? new HashSet<string>(defaults)
                 : new HashSet<string>(saved.Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries).Select(s => s.Trim()));
         }
 
@@ -30,7 +35,7 @@ namespace Pianeta.Ui {
                 if (key == null) return;
                 bool changed = value ? open.Add(key) : open.Remove(key);
                 if (!changed) return;
-                PianetaSettings.OpenSections = string.Join(",", open.OrderBy(s => s));
+                save(string.Join(",", open.OrderBy(s => s)));
                 PropertyChanged?.Invoke(this, new PropertyChangedEventArgs("Item[]"));
             }
         }

@@ -1,0 +1,620 @@
+﻿<Window x:Class="Pianeta.Ui.ProcessWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Pianeta · Traitement" Width="1240" Height="840" MinWidth="900" MinHeight="560"
+        Background="#FF2F3A3D" Foreground="#FFE8E8E8"
+        WindowStartupLocation="CenterOwner">
+    <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVis" />
+        <Style TargetType="TextBlock">
+            <Setter Property="Foreground" Value="#FFE8E8E8" />
+        </Style>
+        <Style x:Key="Label" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="#FFB8C4C8" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Margin" Value="0,0,8,0" />
+        </Style>
+        <Style x:Key="Hint" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="#FF8A9A9E" />
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="Margin" Value="0,4,0,0" />
+        </Style>
+        <Style x:Key="HintAuto" TargetType="TextBlock" BasedOn="{StaticResource Hint}">
+            <Style.Triggers>
+                <Trigger Property="Text" Value="">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="Info" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="#FFE8E8E8" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="Margin" Value="0,6,0,0" />
+            <Style.Triggers>
+                <Trigger Property="Text" Value="">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+        <!-- Rubrique repliable, comme dans la fenêtre Pianeta (1.0.1) -->
+        <Style x:Key="Fold" TargetType="Expander">
+            <Setter Property="Margin" Value="0,6,0,0" />
+            <Setter Property="Foreground" Value="#FFE8E8E8" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Expander">
+                        <DockPanel>
+                            <ToggleButton DockPanel.Dock="Top" Focusable="False" Cursor="Hand"
+                                          Content="{TemplateBinding Header}"
+                                          IsChecked="{Binding IsExpanded, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}">
+                                <ToggleButton.Template>
+                                    <ControlTemplate TargetType="ToggleButton">
+                                        <Border x:Name="Bar" CornerRadius="4" BorderThickness="1" BorderBrush="#FF5A6B70" Padding="10,6">
+                                            <Border.Background>
+                                                <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                                    <GradientStop Color="#FF4A595E" Offset="0" />
+                                                    <GradientStop Color="#FF2C373A" Offset="1" />
+                                                </LinearGradientBrush>
+                                            </Border.Background>
+                                            <DockPanel>
+                                                <Path x:Name="Chevron" DockPanel.Dock="Right" Width="11" Height="11" Margin="8,0,0,0" Stretch="Uniform"
+                                                      VerticalAlignment="Center" Stroke="#FFE8E8E8" StrokeThickness="1.6"
+                                                      Data="M0,0 L5,4 L10,0 M0,5 L5,9 L10,5" />
+                                                <TextBlock x:Name="Title" Text="{Binding Content, RelativeSource={RelativeSource TemplatedParent}}" Foreground="#FFE8E8E8"
+                                                           FontWeight="SemiBold" FontSize="13" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                            </DockPanel>
+                                        </Border>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsChecked" Value="True">
+                                                <Setter TargetName="Chevron" Property="LayoutTransform">
+                                                    <Setter.Value>
+                                                        <RotateTransform Angle="180" />
+                                                    </Setter.Value>
+                                                </Setter>
+                                                <Setter TargetName="Title" Property="Foreground" Value="#FF8FCBF0" />
+                                                <Setter TargetName="Chevron" Property="Stroke" Value="#FF8FCBF0" />
+                                            </Trigger>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter TargetName="Bar" Property="BorderBrush" Value="#FF8FCBF0" />
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </ToggleButton.Template>
+                            </ToggleButton>
+                            <ContentPresenter x:Name="Body" Margin="2,6,2,8" Visibility="Collapsed" />
+                        </DockPanel>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsExpanded" Value="True">
+                                <Setter TargetName="Body" Property="Visibility" Value="Visible" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+
+    <Grid Margin="8">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="8" />
+            <ColumnDefinition Width="390" />
+        </Grid.ColumnDefinitions>
+
+        <!-- Gauche : image avant / après, barre d'état -->
+        <DockPanel Grid.Column="0">
+            <Border DockPanel.Dock="Bottom" Margin="0,8,0,0" Padding="10,6" Background="#FF263033" CornerRadius="4">
+                <TextBlock Text="{Binding StatusText}" TextWrapping="Wrap" Foreground="#FFB8C4C8" VerticalAlignment="Center" />
+            </Border>
+            <Border DockPanel.Dock="Top" Margin="0,0,0,8" Padding="10,4" Background="#FF263033" CornerRadius="4">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="Afficher" Style="{StaticResource Label}" />
+                    <RadioButton GroupName="ProcessView" IsChecked="{Binding ShowOriginal, Mode=TwoWay}" VerticalAlignment="Center" Margin="4,0,16,0">
+                        <TextBlock Text="l'originale" Foreground="#FFE8E8E8" />
+                    </RadioButton>
+                    <RadioButton GroupName="ProcessView" IsChecked="{Binding ShowProcessed, Mode=TwoWay}" VerticalAlignment="Center" Margin="0,0,16,0">
+                        <TextBlock Text="la traitée" Foreground="#FFE8E8E8" />
+                    </RadioButton>
+                    <RadioButton GroupName="ProcessView" IsChecked="{Binding ShowCompare, Mode=TwoWay}" VerticalAlignment="Center"
+                                 Visibility="{Binding HasCompare, Converter={StaticResource BoolToVis}}">
+                        <TextBlock Text="la comparaison" Foreground="#FFE8E8E8" />
+                    </RadioButton>
+                    <TextBlock Text="· clic droit maintenu : la comparaison (sinon l'originale)" Style="{StaticResource Hint}" Margin="16,0,0,0" VerticalAlignment="Center" />
+                </StackPanel>
+            </Border>
+            <Border Background="Black" ClipToBounds="True">
+                <Grid x:Name="ImageHost" Background="Transparent" ClipToBounds="True"
+                      MouseWheel="ImageHost_MouseWheel"
+                      MouseLeftButtonDown="ImageHost_LeftDown" MouseLeftButtonUp="ImageHost_LeftUp"
+                      MouseMove="ImageHost_MouseMove" MouseDown="ImageHost_MouseDown"
+                      MouseRightButtonDown="ImageHost_RightDown" MouseRightButtonUp="ImageHost_RightUp"
+                      SizeChanged="ImageHost_SizeChanged">
+                    <Image x:Name="ViewImage" Source="{Binding Image}" Stretch="Uniform" RenderTransformOrigin="0,0">
+                        <Image.RenderTransform>
+                            <TransformGroup>
+                                <ScaleTransform x:Name="ZoomScale" ScaleX="1" ScaleY="1" />
+                                <TranslateTransform x:Name="ZoomShift" X="0" Y="0" />
+                            </TransformGroup>
+                        </Image.RenderTransform>
+                    </Image>
+                    <!-- 1.11.4 : cadre du recadrage (assombrit ce qui ne sera pas enregistré) -->
+                    <Canvas x:Name="CropLayer" IsHitTestVisible="False" Visibility="Collapsed">
+                        <Path x:Name="CropShade" Fill="#99000000" />
+                        <Rectangle x:Name="CropFrame" Stroke="#FF4FB3A6" StrokeThickness="1.5" StrokeDashArray="5 3" />
+                    </Canvas>
+                    <!-- 1.11.4 : calcul en cours -->
+                    <Border HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,26,0,0" Padding="12,6" CornerRadius="4"
+                            Background="#DD263033" BorderBrush="#FF4FB3A6" BorderThickness="1" IsHitTestVisible="False"
+                            Visibility="{Binding IsProcessing, Converter={StaticResource BoolToVis}}">
+                        <StackPanel Orientation="Horizontal">
+                            <ProgressBar IsIndeterminate="True" Width="56" Height="6" VerticalAlignment="Center" Margin="0,0,10,0" />
+                            <TextBlock Text="{Binding ProcessingText}" FontSize="13" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Border>
+                    <TextBlock x:Name="ZoomHint" Margin="6,0,0,4" HorizontalAlignment="Left" VerticalAlignment="Bottom"
+                               IsHitTestVisible="False" Opacity="0.75" FontSize="11"
+                               Text="Molette : zoom · glisser : déplacer · clic milieu : ajuster" />
+                    <TextBlock Text="{Binding Caption}" Margin="0,4,8,0" HorizontalAlignment="Right" VerticalAlignment="Top"
+                               IsHitTestVisible="False" Opacity="0.85" FontSize="11" FontFamily="Consolas" />
+                    <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="16" Foreground="#FF8A9A9E" TextWrapping="Wrap"
+                               TextAlignment="Center" MaxWidth="460" IsHitTestVisible="False"
+                               Text="Ouvre une image, ou clique sur « Traiter l'empilement » dans la fenêtre Empilement.">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding HasImage}" Value="False">
+                                        <Setter Property="Visibility" Value="Visible" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                </Grid>
+            </Border>
+        </DockPanel>
+
+        <!-- Droite : réglages -->
+        <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel Margin="10,4,10,10">
+
+                <Expander Style="{StaticResource Fold}" Header="Image" IsExpanded="{Binding Folds[PrcImage]}">
+                    <StackPanel>
+                        <Button Content="Ouvrir une image…" Command="{Binding OpenCommand}" Height="30" HorizontalAlignment="Left" MinWidth="170"
+                                ToolTip="TIFF, PNG, FITS, JPEG ou BMP, 8 ou 16 bits (empilement d'AutoStakkert, de Pianeta…)" />
+                        <TextBlock Text="{Binding ImageName}" FontWeight="SemiBold" Margin="0,8,0,0" TextWrapping="Wrap" />
+                        <TextBlock Text="{Binding ImageInfo}" Style="{StaticResource HintAuto}" FontSize="12" />
+                        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                            <Button Content="Comparer à une autre image…" Command="{Binding CompareCommand}" Height="28" MinWidth="220" Margin="0,0,6,0"
+                                    ToolTip="Par exemple le même empilement traité dans AstroSurface : clic droit maintenu pour basculer" />
+                            <Button Content="Retirer" Command="{Binding ClearCompareCommand}" Height="28" MinWidth="90" />
+                        </StackPanel>
+                        <TextBlock Text="{Binding CompareName}" Style="{StaticResource HintAuto}" />
+                        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                            <CheckBox IsChecked="{Binding AutoOnOpen}" VerticalAlignment="Center" />
+                            <TextBlock Text="À l'ouverture : couleurs recalées et équilibrées, niveaux" Margin="8,0,0,0" VerticalAlignment="Center" TextWrapping="Wrap" Width="290" />
+                        </StackPanel>
+                    </StackPanel>
+                </Expander>
+
+                <!-- Jalon T3 : éphémérides physiques, contour du disque et grille planétographique (comme WinJUPOS) -->
+                <Expander Style="{StaticResource Fold}" Header="Planète : éphémérides, contour, grille" IsExpanded="{Binding Folds[PrcPlanet]}">
+                    <StackPanel>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="70" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <TextBlock Style="{StaticResource Label}" Text="Planète" />
+                            <ComboBox Grid.Column="1" ItemsSource="{Binding PlanetChoices}" SelectedItem="{Binding SelectedPlanet}"
+                                      ToolTip="Devinée d'après le nom du fichier (« Jup », « Sat », « Mars »)" />
+                            <TextBlock Grid.Row="1" Style="{StaticResource Label}" Text="Date UT" Margin="0,8,8,0" />
+                            <TextBox Grid.Row="1" Grid.Column="1" Margin="0,8,0,0" Height="26" VerticalContentAlignment="Center"
+                                     Text="{Binding DateText, UpdateSourceTrigger=PropertyChanged}"
+                                     ToolTip="Temps universel : 2026-02-24 21:21:11, 24/02/2026 21:21 ou 2026-02-24-2121.1 (WinJUPOS)" />
+                        </Grid>
+                        <TextBlock Text="{Binding DateSource}" Style="{StaticResource HintAuto}" />
+                        <Button Content="{Binding OtherDateLabel}" Command="{Binding OtherDateCommand}" Height="26" Padding="10,0"
+                                HorizontalAlignment="Left" Margin="0,4,0,0"
+                                Visibility="{Binding HasDateChoice, Converter={StaticResource BoolToVis}}"
+                                ToolTip="La date écrite dans le fichier et celle du nom ne concordent pas : choisis la bonne" />
+                        <TextBlock Text="{Binding EphemerisText}" Style="{StaticResource Info}" />
+                        <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                            <Button Content="Ajuster le contour" Command="{Binding FitCommand}" Height="28" MinWidth="150" Margin="0,0,6,0"
+                                    ToolTip="Ellipse de l'aplatissement du jour posée sur le bord du disque (image originale) : centre, rayon et inclinaison" />
+                            <Button Content="F/D mesuré → déconvolution" Command="{Binding UseFdCommand}" Height="28" MinWidth="190"
+                                    ToolTip="Reporte le F/D tiré du diamètre du disque dans le réglage F/D de la déconvolution" />
+                        </StackPanel>
+                        <TextBlock Text="{Binding FitText}" Style="{StaticResource Info}" />
+                        <Grid Margin="0,4,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="70" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="62" />
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <TextBlock Style="{StaticResource Label}" Text="Rayon" Margin="0,8,8,0" />
+                            <Slider Grid.Column="1" Margin="0,8,0,0" VerticalAlignment="Center" Minimum="-15" Maximum="15" Value="{Binding RadiusOffset}"
+                                    SmallChange="0.25" LargeChange="1" IsEnabled="{Binding HasOutline}"
+                                    ToolTip="Retouche du rayon ajusté : le contour doit suivre le bord visible du disque" />
+                            <TextBlock Grid.Column="2" Margin="0,8,0,0" Text="{Binding RadiusOffsetText}" VerticalAlignment="Center" TextAlignment="Right" />
+                            <TextBlock Grid.Row="1" Style="{StaticResource Label}" Text="Angle" Margin="0,8,8,0" />
+                            <Slider Grid.Row="1" Grid.Column="1" Margin="0,8,0,0" VerticalAlignment="Center" Minimum="-10" Maximum="10" Value="{Binding AngleOffset}"
+                                    SmallChange="0.1" LargeChange="1" IsEnabled="{Binding HasOutline}"
+                                    ToolTip="Retouche de l'inclinaison de l'axe des pôles : l'équateur doit suivre les bandes" />
+                            <TextBlock Grid.Row="1" Grid.Column="2" Margin="0,8,0,0" Text="{Binding AngleOffsetText}" VerticalAlignment="Center" TextAlignment="Right" />
+                            <TextBlock Grid.Row="2" Style="{StaticResource Label}" Text="Ø tube" Margin="0,8,8,0" />
+                            <TextBox Grid.Row="2" Grid.Column="1" Width="70" HorizontalAlignment="Left" Margin="0,8,0,0" Height="26" VerticalContentAlignment="Center"
+                                     TextAlignment="Right" Text="{Binding ApertureText, UpdateSourceTrigger=PropertyChanged}"
+                                     ToolTip="Diamètre du télescope en mm (203 pour un SC-8), pour le F/D mesuré" />
+                            <TextBlock Grid.Row="2" Grid.Column="2" Margin="0,8,0,0" Text="mm" VerticalAlignment="Center" TextAlignment="Right" />
+                        </Grid>
+                        <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                            <CheckBox IsChecked="{Binding ShowGrid}" VerticalAlignment="Center" />
+                            <TextBlock Text="Afficher le contour et la grille (15°)" Margin="8,0,0,0" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+                            <CheckBox IsChecked="{Binding NorthDown}" VerticalAlignment="Center" />
+                            <TextBlock Text="Nord en bas" Margin="8,0,0,0" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+                            <CheckBox IsChecked="{Binding Mirror}" VerticalAlignment="Center" />
+                            <TextBlock Text="Image inversée gauche-droite (renvoi coudé)" Margin="8,0,0,0" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <TextBlock Style="{StaticResource Hint}"
+                                   Text="Le contour est ajusté sur l'image originale (de préférence l'empilement brut, sans renforcement), avec l'aplatissement du jour, comme le contour de WinJUPOS mais automatiquement : le bord réel est trouvé par un modèle du profil (disque assombri vers le bord et flouté par la turbulence), et pour Jupiter l'axe est pris sur les bandes quand elles sont nettes. Parallèles et méridiens tous les 15° ; en jaune, l'équateur et le méridien central (système II pour Jupiter). La grille ne sert qu'à l'affichage : l'image enregistrée n'en porte pas. Saturne : les anneaux peuvent tromper l'ajustement ; Mars : le côté non éclairé aussi." />
+                    </StackPanel>
+                </Expander>
+
+                <!-- Jalon T2 : déconvolution de Richardson-Lucy, avant les ondelettes -->
+                <Expander Style="{StaticResource Fold}" Header="Déconvolution" IsExpanded="{Binding Folds[PrcDeconv]}">
+                    <StackPanel>
+                        <!-- Optique : sert à Richardson-Lucy et à Wiener -->
+                        <TextBlock Text="Optique" Style="{StaticResource Label}" FontWeight="SemiBold" />
+                        <Grid Margin="0,2,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="80" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="62" />
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <TextBlock Grid.Row="0" Style="{StaticResource Label}" Text="F/D" Margin="0,8,8,0" />
+                            <Slider Grid.Row="0" Grid.Column="1" Margin="0,8,0,0" VerticalAlignment="Center" Minimum="3" Maximum="60" Value="{Binding DeconvFocalRatio}"
+                                    SmallChange="1" LargeChange="5" ToolTip="F/D effectif de l'enregistrement (Barlow comprise)" />
+                            <TextBlock Grid.Row="0" Grid.Column="2" Margin="0,8,0,0" Text="{Binding DeconvFocalRatioText}" VerticalAlignment="Center" TextAlignment="Right" />
+                            <TextBlock Grid.Row="1" Style="{StaticResource Label}" Text="Pixels" Margin="0,8,8,0" />
+                            <Slider Grid.Row="1" Grid.Column="1" Margin="0,8,0,0" VerticalAlignment="Center" Minimum="1" Maximum="12" Value="{Binding DeconvPixelUm}"
+                                    SmallChange="0.05" LargeChange="0.5" ToolTip="Taille des pixels de la caméra : 3,75 µm pour l'ASI224MC" />
+                            <TextBlock Grid.Row="1" Grid.Column="2" Margin="0,8,0,0" Text="{Binding DeconvPixelText}" VerticalAlignment="Center" TextAlignment="Right" />
+                            <TextBlock Grid.Row="2" Style="{StaticResource Label}" Text="Obstruction" Margin="0,8,8,0" />
+                            <Slider Grid.Row="2" Grid.Column="1" Margin="0,8,0,0" VerticalAlignment="Center" Minimum="0" Maximum="0.6" Value="{Binding DeconvObstruction}"
+                                    SmallChange="0.01" LargeChange="0.05" ToolTip="Diamètre du secondaire rapporté au diamètre du primaire (environ 34 % sur un SC-8)" />
+                            <TextBlock Grid.Row="2" Grid.Column="2" Margin="0,8,0,0" Text="{Binding DeconvObstructionText}" VerticalAlignment="Center" TextAlignment="Right" />
+                        </Grid>
+                        <TextBlock Text="{Binding DeconvOpticsText}" Style="{StaticResource HintAuto}" />
+
+                        <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                            <CheckBox IsChecked="{Binding Deconv}" VerticalAlignment="Center" />
+                            <TextBlock Text="Richardson-Lucy (itérative), avant les ondelettes" Margin="8,0,0,0" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <Grid Margin="0,2,0,0" IsEnabled="{Binding Deconv}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="80" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="62" />
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <TextBlock Grid.Row="0" Style="{StaticResource Label}" Text="Turbulence" Margin="0,8,8,0" />
+                            <Slider Grid.Row="0" Grid.Column="1" Margin="0,8,0,0" VerticalAlignment="Center" Minimum="0" Maximum="15" Value="{Binding DeconvFwhm}"
+                                    SmallChange="0.5" LargeChange="1" ToolTip="Largeur à mi-hauteur du flou de la turbulence, en pixels : plus elle est grande, plus la déconvolution renforce les détails moyens" />
+                            <TextBlock Grid.Row="0" Grid.Column="2" Margin="0,8,0,0" Text="{Binding DeconvFwhmText}" VerticalAlignment="Center" TextAlignment="Right" />
+                            <TextBlock Grid.Row="1" Style="{StaticResource Label}" Text="Itérations" Margin="0,8,8,0" />
+                            <Slider Grid.Row="1" Grid.Column="1" Margin="0,8,0,0" VerticalAlignment="Center" Minimum="0" Maximum="100" Value="{Binding DeconvIterations}"
+                                    SmallChange="5" LargeChange="10" ToolTip="Plus d'itérations : plus de détails, mais plus de bruit" />
+                            <TextBlock Grid.Row="1" Grid.Column="2" Margin="0,8,0,0" Text="{Binding DeconvIterationsText}" VerticalAlignment="Center" TextAlignment="Right" />
+                            <TextBlock Grid.Row="2" Style="{StaticResource Label}" Text="Bruit avant" Margin="0,8,8,0" />
+                            <Slider Grid.Row="2" Grid.Column="1" Margin="0,8,0,0" VerticalAlignment="Center" Minimum="0" Maximum="5" Value="{Binding DeconvPreDenoise}"
+                                    SmallChange="0.25" LargeChange="1" ToolTip="Bruit retiré avant la déconvolution (seuil de la couche 1, puis 2/3, 1/3 et 1/6 pour les couches 2 à 4)" />
+                            <TextBlock Grid.Row="2" Grid.Column="2" Margin="0,8,0,0" Text="{Binding DeconvPreDenoiseText}" VerticalAlignment="Center" TextAlignment="Right" />
+                        </Grid>
+                        <Button Content="Ondelettes pour la déconvolution" Command="{Binding DeconvWaveletsCommand}" Height="28" MinWidth="240" HorizontalAlignment="Left" Margin="0,8,0,0"
+                                ToolTip="Renforcement et bruit des ondelettes allégés : la déconvolution a déjà fait l'essentiel" />
+                        <TextBlock Style="{StaticResource Hint}"
+                                   Text="Départ : turbulence 6 px, 30 itérations, puis le bouton ci-dessus. Environ une seconde ; refaite seulement si ses réglages, les couleurs ou l'image changent." />
+
+                        <!-- 1.9.0 : filtre de Wiener -->
+                        <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                            <CheckBox IsChecked="{Binding Wiener}" VerticalAlignment="Center" />
+                            <TextBlock Text="Filtre de Wiener (une passe), après Richardson-Lucy" Margin="8,0,0,0" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <Grid Margin="0,2,0,0" IsEnabled="{Binding Wiener}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="80" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="62" />
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <TextBlock Grid.Row="0" Style="{StaticResource Label}" Text="Flou" Margin="0,8,8,0" />
+                            <Slider Grid.Row="0" Grid.Column="1" Margin="0,8,0,0" VerticalAlignment="Center" Minimum="0" Maximum="8" Value="{Binding WienerFwhm}"
+                                    SmallChange="0.25" LargeChange="1" ToolTip="Flou gaussien ajouté à la tache optique (largeur à mi-hauteur, px) : plus grand, le filtre renforce des détails plus larges" />
+                            <TextBlock Grid.Row="0" Grid.Column="2" Margin="0,8,0,0" Text="{Binding WienerFwhmText}" VerticalAlignment="Center" TextAlignment="Right" />
+                            <TextBlock Grid.Row="1" Style="{StaticResource Label}" Text="Force" Margin="0,8,8,0" />
+                            <Slider Grid.Row="1" Grid.Column="1" Margin="0,8,0,0" VerticalAlignment="Center" Minimum="0.5" Maximum="3" Value="{Binding WienerForce}"
+                                    SmallChange="0.1" LargeChange="0.5" ToolTip="Plus de force : plus de détails fins, puis une texture régulière (bruit amplifié près de la limite optique)" />
+                            <TextBlock Grid.Row="1" Grid.Column="2" Margin="0,8,0,0" Text="{Binding WienerForceText}" VerticalAlignment="Center" TextAlignment="Right" />
+                        </Grid>
+                        <TextBlock Style="{StaticResource Hint}"
+                                   Text="Rend le piqué des détails fins jusqu'à la limite optique, sans grain au-delà. Départ : flou 4 px, force 2 ; au-delà de 2,5, une texture régulière apparaît. Avec Wiener, la couche 1 px des ondelettes peut rester à 0." />
+                    </StackPanel>
+                </Expander>
+
+                <Expander Style="{StaticResource Fold}" Header="Ondelettes (renforcement)" IsExpanded="{Binding Folds[PrcWave]}">
+                    <StackPanel>
+                        <ItemsControl ItemsSource="{Binding Layers}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid Margin="0,3,0,3">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="70" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="62" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="{Binding Label}" Style="{StaticResource Label}" />
+                                        <Slider Grid.Column="1" VerticalAlignment="Center" Minimum="0" Maximum="600" Value="{Binding Gain}"
+                                                SmallChange="5" LargeChange="25" />
+                                        <TextBlock Grid.Column="2" Text="{Binding GainText}" VerticalAlignment="Center" TextAlignment="Right" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+                            <CheckBox IsChecked="{Binding LuminanceOnly}" VerticalAlignment="Center" />
+                            <TextBlock Text="Sur la luminance seulement (moins de bruit coloré)" Margin="8,0,0,0" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                            <Button Content="Valeurs de départ" Command="{Binding DefaultsCommand}" Height="28" MinWidth="150" Margin="0,0,6,0"
+                                    ToolTip="Renforcement, bruit, bruit coloré et saturation réglés sur les empilements de Jupiter à F/30" />
+                            <Button Content="Tout à zéro" Command="{Binding ZeroCommand}" Height="28" MinWidth="110" />
+                        </StackPanel>
+                        <TextBlock Style="{StaticResource Hint}"
+                                   Text="Chaque couche porte les détails d'une taille : 1 px (surtout du bruit), 2, 4, 8, 16 et 32 px. Le renforcement s'ajoute à la couche (+100 % la double). À F/30, les détails sont dans les couches 2 à 4 ; à F/15, dans les couches 1 à 3." />
+                    </StackPanel>
+                </Expander>
+
+                <Expander Style="{StaticResource Fold}" Header="Réduction du bruit" IsExpanded="{Binding Folds[PrcNoise]}">
+                    <StackPanel>
+                        <ItemsControl ItemsSource="{Binding Layers}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid Margin="0,3,0,3">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="70" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="62" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="{Binding Label}" Style="{StaticResource Label}" />
+                                        <Slider Grid.Column="1" VerticalAlignment="Center" Minimum="0" Maximum="5" Value="{Binding Denoise}"
+                                                SmallChange="0.25" LargeChange="1" />
+                                        <TextBlock Grid.Column="2" Text="{Binding DenoiseText}" VerticalAlignment="Center" TextAlignment="Right" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <Grid Margin="0,8,0,0" Visibility="{Binding IsColor, Converter={StaticResource BoolToVis}}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="70" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="62" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Style="{StaticResource Label}" Text="Couleurs" />
+                            <Slider Grid.Column="1" VerticalAlignment="Center" Minimum="0" Maximum="5" Value="{Binding ChromaBlur}"
+                                    SmallChange="0.25" LargeChange="1" ToolTip="Flou des seules couleurs : efface le bruit coloré sans toucher aux détails" />
+                            <TextBlock Grid.Column="2" Text="{Binding ChromaText}" VerticalAlignment="Center" TextAlignment="Right" />
+                        </Grid>
+                        <TextBlock Text="{Binding NoiseText}" Style="{StaticResource Info}" />
+                        <TextBlock Style="{StaticResource Hint}"
+                                   Text="Seuil de bruit de chaque couche, en écarts-types du bruit mesuré : ce qui est plus faible que le seuil est retiré avant le renforcement. Les couches fines en demandent le plus." />
+                    </StackPanel>
+                </Expander>
+
+                <Expander Style="{StaticResource Fold}" Header="Couleurs" IsExpanded="{Binding Folds[PrcColor]}"
+                          Visibility="{Binding IsColor, Converter={StaticResource BoolToVis}}">
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <Button Content="Recaler rouge et bleu" Command="{Binding AutoAlignCommand}" Height="28" MinWidth="170" Margin="0,0,6,0"
+                                    ToolTip="Pose le rouge et le bleu sur le vert (dispersion atmosphérique quand la planète est basse)" />
+                            <Button Content="Remettre à zéro" Command="{Binding ResetAlignCommand}" Height="28" MinWidth="140" />
+                        </StackPanel>
+                        <TextBlock Text="{Binding AlignText}" Style="{StaticResource HintAuto}" />
+                        <Button Content="Balance automatique" Command="{Binding AutoBalanceCommand}" Height="28" MinWidth="170" HorizontalAlignment="Left" Margin="0,10,0,0"
+                                ToolTip="Moyennes du rouge et du bleu ramenées à celle du vert, sur l'objet" />
+                        <Grid Margin="0,8,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="70" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="62" />
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <TextBlock Style="{StaticResource Label}" Text="Rouge" />
+                            <Slider Grid.Column="1" VerticalAlignment="Center" Minimum="0.25" Maximum="3" Value="{Binding GainR}" SmallChange="0.01" LargeChange="0.1" />
+                            <TextBlock Grid.Column="2" Text="{Binding GainRText}" VerticalAlignment="Center" TextAlignment="Right" />
+                            <TextBlock Grid.Row="1" Style="{StaticResource Label}" Text="Bleu" Margin="0,8,8,0" />
+                            <Slider Grid.Row="1" Grid.Column="1" Margin="0,8,0,0" VerticalAlignment="Center" Minimum="0.25" Maximum="3" Value="{Binding GainB}" SmallChange="0.01" LargeChange="0.1" />
+                            <TextBlock Grid.Row="1" Grid.Column="2" Margin="0,8,0,0" Text="{Binding GainBText}" VerticalAlignment="Center" TextAlignment="Right" />
+                            <TextBlock Grid.Row="2" Style="{StaticResource Label}" Text="Saturation" Margin="0,8,8,0" />
+                            <Slider Grid.Row="2" Grid.Column="1" Margin="0,8,0,0" VerticalAlignment="Center" Minimum="0" Maximum="250" Value="{Binding Saturation}" SmallChange="5" LargeChange="25" />
+                            <TextBlock Grid.Row="2" Grid.Column="2" Margin="0,8,0,0" Text="{Binding SaturationText}" VerticalAlignment="Center" TextAlignment="Right" />
+                        </Grid>
+                    </StackPanel>
+                </Expander>
+
+                <!-- Jalon T5 : finitions, après le traitement et avant les niveaux -->
+                <Expander Style="{StaticResource Fold}" Header="Finitions" IsExpanded="{Binding Folds[PrcFinish]}">
+                    <StackPanel>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="70" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="62" />
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <TextBlock Style="{StaticResource Label}" Text="Bord" />
+                            <Slider Grid.Column="1" VerticalAlignment="Center" Minimum="0" Maximum="100" Value="{Binding FinishLimb}" SmallChange="5" LargeChange="10"
+                                    ToolTip="Compense l'assombrissement du disque vers le bord : le bord devient franc (comme la « LD compensation » de WinJUPOS). Il faut le contour." />
+                            <TextBlock Grid.Column="2" Text="{Binding FinishLimbText}" VerticalAlignment="Center" TextAlignment="Right" />
+                            <TextBlock Grid.Row="1" Style="{StaticResource Label}" Text="Contraste" Margin="0,8,8,0" />
+                            <Slider Grid.Row="1" Grid.Column="1" Margin="0,8,0,0" VerticalAlignment="Center" Minimum="0" Maximum="100" Value="{Binding FinishLocal}" SmallChange="5" LargeChange="10"
+                                    ToolTip="Contraste local (comme LocalHistogramEqualization de PixInsight) : fait ressortir les détails dans les bandes et les zones" />
+                            <TextBlock Grid.Row="1" Grid.Column="2" Margin="0,8,0,0" Text="{Binding FinishLocalText}" VerticalAlignment="Center" TextAlignment="Right" />
+                            <TextBlock Grid.Row="2" Style="{StaticResource Label}" Text="Rayon" Margin="0,8,8,0" />
+                            <Slider Grid.Row="2" Grid.Column="1" Margin="0,8,0,0" VerticalAlignment="Center" Minimum="16" Maximum="256" Value="{Binding FinishLocalRadius}" SmallChange="8" LargeChange="32"
+                                    ToolTip="Taille des zones du contraste local (64 px par défaut, comme PixInsight)" />
+                            <TextBlock Grid.Row="2" Grid.Column="2" Margin="0,8,0,0" Text="{Binding FinishLocalRadiusText}" VerticalAlignment="Center" TextAlignment="Right" />
+                            <TextBlock Grid.Row="3" Style="{StaticResource Label}" Text="Limite" Margin="0,8,8,0" />
+                            <Slider Grid.Row="3" Grid.Column="1" Margin="0,8,0,0" VerticalAlignment="Center" Minimum="1" Maximum="4" Value="{Binding FinishLocalLimit}" SmallChange="0.1" LargeChange="0.5"
+                                    ToolTip="Limite du contraste local : plus haute, effet plus fort mais plus de bruit (2,0 par défaut)" />
+                            <TextBlock Grid.Row="3" Grid.Column="2" Margin="0,8,0,0" Text="{Binding FinishLocalLimitText}" VerticalAlignment="Center" TextAlignment="Right" />
+                            <TextBlock Grid.Row="4" Style="{StaticResource Label}" Text="HDR" Margin="0,8,8,0" />
+                            <Slider Grid.Row="4" Grid.Column="1" Margin="0,8,0,0" VerticalAlignment="Center" Minimum="0" Maximum="100" Value="{Binding FinishHdr}" SmallChange="5" LargeChange="10"
+                                    ToolTip="Compression des grandes échelles (comme HDRMultiscaleTransform de PixInsight) : détails dans les zones très claires ou sombres" />
+                            <TextBlock Grid.Row="4" Grid.Column="2" Margin="0,8,0,0" Text="{Binding FinishHdrText}" VerticalAlignment="Center" TextAlignment="Right" />
+                            <TextBlock Grid.Row="5" Style="{StaticResource Label}" Text="Échelle" Margin="0,8,8,0" />
+                            <Slider Grid.Row="5" Grid.Column="1" Margin="0,8,0,0" VerticalAlignment="Center" Minimum="3" Maximum="7" Value="{Binding FinishHdrScale}" SmallChange="1" LargeChange="1"
+                                    IsSnapToTickEnabled="True" TickFrequency="1"
+                                    ToolTip="Taille des structures comprimées par le HDR (32 px par défaut)" />
+                            <TextBlock Grid.Row="5" Grid.Column="2" Margin="0,8,0,0" Text="{Binding FinishHdrScaleText}" VerticalAlignment="Center" TextAlignment="Right" />
+                            <!-- 1.7.1 : satellites naturels -->
+                            <TextBlock Grid.Row="6" Style="{StaticResource Label}" Text="Satellites" Margin="0,8,8,0" />
+                            <Slider Grid.Row="6" Grid.Column="1" Margin="0,8,0,0" VerticalAlignment="Center" Minimum="0" Maximum="100" Value="{Binding FinishMoons}" SmallChange="5" LargeChange="10"
+                                    ToolTip="Hors de la planète, part du renforcement retirée : 100 %, satellites et fond du ciel comme sur l'empilement (sans déconvolution ni ondelettes) ; 0 %, comme le disque" />
+                            <TextBlock Grid.Row="6" Grid.Column="2" Margin="0,8,0,0" Text="{Binding FinishMoonsText}" VerticalAlignment="Center" TextAlignment="Right" />
+                        </Grid>
+                        <TextBlock Text="{Binding FinishText}" Style="{StaticResource Info}" />
+                        <TextBlock Style="{StaticResource Hint}"
+                                   Text="Après les ondelettes et avant les niveaux. Le bord du disque se sert du contour de la rubrique Planète (ajusté tout seul s'il manque) ; le contraste local et le HDR épargnent le fond et le bord. Pour commencer : bord 25 % (au-delà, le disque s'aplatit et perd son relief : c'est l'aspect des mesures de WinJUPOS), contraste 40 %, HDR 0 à 30 % (échelle 32 px), puis « Niveaux automatiques ». Satellites : 100 % les laisse comme sur l'empilement (la déconvolution et les ondelettes en font des points blancs) ; 50 % pour un satellite un peu plus net." />
+                    </StackPanel>
+                </Expander>
+
+                <Expander Style="{StaticResource Fold}" Header="Niveaux" IsExpanded="{Binding Folds[PrcLevels]}">
+                    <StackPanel>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="70" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="62" />
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <TextBlock Style="{StaticResource Label}" Text="Noir" />
+                            <Slider Grid.Column="1" VerticalAlignment="Center" Minimum="0" Maximum="0.5" Value="{Binding Black}" SmallChange="0.002" LargeChange="0.02" />
+                            <TextBlock Grid.Column="2" Text="{Binding BlackText}" VerticalAlignment="Center" TextAlignment="Right" />
+                            <TextBlock Grid.Row="1" Style="{StaticResource Label}" Text="Blanc" Margin="0,8,8,0" />
+                            <Slider Grid.Row="1" Grid.Column="1" Margin="0,8,0,0" VerticalAlignment="Center" Minimum="0.05" Maximum="2" Value="{Binding White}" SmallChange="0.005" LargeChange="0.05" />
+                            <TextBlock Grid.Row="1" Grid.Column="2" Margin="0,8,0,0" Text="{Binding WhiteText}" VerticalAlignment="Center" TextAlignment="Right" />
+                            <TextBlock Grid.Row="2" Style="{StaticResource Label}" Text="Gamma" Margin="0,8,8,0" />
+                            <Slider Grid.Row="2" Grid.Column="1" Margin="0,8,0,0" VerticalAlignment="Center" Minimum="0.3" Maximum="3" Value="{Binding Gamma}" SmallChange="0.01" LargeChange="0.1" />
+                            <TextBlock Grid.Row="2" Grid.Column="2" Margin="0,8,0,0" Text="{Binding GammaText}" VerticalAlignment="Center" TextAlignment="Right" />
+                        </Grid>
+                        <Button Content="Niveaux automatiques" Command="{Binding AutoLevelsCommand}" Height="28" MinWidth="180" HorizontalAlignment="Left" Margin="0,8,0,0"
+                                ToolTip="Noir au fond du ciel ; les pixels les plus clairs (0,05 %) posés à 94 %, pour garder une marge sans rien écrêter" />
+                        <TextBlock Style="{StaticResource Hint}" Text="Gamma au-dessus de 1 : ombres et bords du disque éclaircis." />
+                    </StackPanel>
+                </Expander>
+
+                <!-- 1.11.4 : recadrage de l'image enregistrée -->
+                <Expander Style="{StaticResource Fold}" Header="Recadrage" IsExpanded="{Binding Folds[PrcCrop]}">
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                            <CheckBox IsChecked="{Binding CropEnabled}" VerticalAlignment="Center" />
+                            <TextBlock Text="Recadrer l'image enregistrée" Margin="8,0,0,0" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <Grid Margin="0,8,0,0" IsEnabled="{Binding CropEnabled}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="70" />
+                                <ColumnDefinition Width="70" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="70" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Style="{StaticResource Label}" Text="Taille" />
+                            <TextBox Grid.Column="1" Height="26" VerticalContentAlignment="Center" HorizontalContentAlignment="Right"
+                                     Text="{Binding CropWidthText, UpdateSourceTrigger=LostFocus}" KeyDown="CropBox_KeyDown"
+                                     ToolTip="Largeur en pixels (Entrée pour valider)" />
+                            <TextBlock Grid.Column="2" Text="×" Margin="6,0,6,0" VerticalAlignment="Center" />
+                            <TextBox Grid.Column="3" Height="26" VerticalContentAlignment="Center" HorizontalContentAlignment="Right"
+                                     Text="{Binding CropHeightText, UpdateSourceTrigger=LostFocus}" KeyDown="CropBox_KeyDown"
+                                     ToolTip="Hauteur en pixels (Entrée pour valider)" />
+                            <TextBlock Grid.Column="4" Text="px" Margin="6,0,0,0" VerticalAlignment="Center" />
+                        </Grid>
+                        <WrapPanel Margin="0,8,0,0" IsEnabled="{Binding CropEnabled}">
+                            <Button Content="Ajuster à l'objet" Command="{Binding CropFitCommand}" Height="28" MinWidth="120" Margin="0,0,6,6"
+                                    ToolTip="Cadre autour de la planète, avec une marge, centré sur elle" />
+                            <Button Content="Centrer sur l'objet" Command="{Binding CropCenterCommand}" Height="28" MinWidth="120" Margin="0,0,6,6" />
+                            <Button Content="Carré" Command="{Binding CropSquareCommand}" Height="28" MinWidth="60" Margin="0,0,6,6"
+                                    ToolTip="Côté = la plus grande des deux dimensions" />
+                        </WrapPanel>
+                        <TextBlock Text="{Binding CropInfo}" Style="{StaticResource Info}" />
+                        <TextBlock Style="{StaticResource Hint}"
+                                   Text="Le cadre apparaît sur l'image : glisse-le pour le déplacer. Seule l'image enregistrée est recadrée ; la taille est gardée d'une image à l'autre, le cadre se recentre sur l'objet à chaque ouverture." />
+                    </StackPanel>
+                </Expander>
+
+                <Expander Style="{StaticResource Fold}" Header="Enregistrer" IsExpanded="{Binding Folds[PrcSave]}">
+                    <StackPanel>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="70" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Style="{StaticResource Label}" Text="Format" />
+                            <ComboBox Grid.Column="1" ItemsSource="{Binding FormatChoices}" SelectedItem="{Binding SelectedFormat}" />
+                        </Grid>
+                        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                            <Button Content="Enregistrer" Command="{Binding SaveCommand}" Height="30" MinWidth="130" Margin="0,0,6,0" />
+                            <Button Content="Ouvrir le dossier" Command="{Binding OpenFolderCommand}" Height="30" MinWidth="160" />
+                        </StackPanel>
+                        <TextBlock Text="{Binding SavedText}" Style="{StaticResource Info}" />
+                        <TextBlock Style="{StaticResource Hint}"
+                                   Text="L'image va à côté de l'originale (ou de la vidéo), nom suivi de « _traite ». JPEG : 8 bits, pour partager ; TIFF, PNG et FITS : 16 bits." />
+                    </StackPanel>
+                </Expander>
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</Window>

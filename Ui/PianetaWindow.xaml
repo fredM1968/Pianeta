@@ -1,7 +1,7 @@
 ﻿<Window x:Class="Pianeta.Ui.PianetaWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Pianeta" Width="1280" Height="860" MinWidth="900" MinHeight="560"
+        Title="Pianeta · Acquisition / Collimation" Width="1280" Height="860" MinWidth="900" MinHeight="560"
         Background="#FF2F3A3D" Foreground="#FFE8E8E8"
         WindowStartupLocation="CenterOwner">
     <Window.Resources>
@@ -389,7 +389,7 @@
                                 <TextBlock Text="{Binding RecordText}" FontFamily="Consolas" FontSize="12" Foreground="#FFFF7A6B" Margin="0,6,0,0" TextWrapping="Wrap" />
                                 <TextBlock Text="{Binding RecordNotice}" Foreground="#FFFFC857" FontSize="12" Margin="0,6,0,0" TextWrapping="Wrap"
                                            Visibility="{Binding HasRecordNotice, Converter={StaticResource BoolToVis}}" />
-                                <Grid Margin="0,6,0,0" IsEnabled="{Binding NotRecording}">
+                                <Grid Margin="0,6,0,0">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="90" />
                                         <ColumnDefinition Width="*" />
@@ -404,42 +404,56 @@
                                         <RowDefinition Height="Auto" />
                                         <RowDefinition Height="Auto" />
                                         <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
                                     </Grid.RowDefinitions>
                                     <TextBlock Style="{StaticResource Label}" Text="Objet" />
-                                    <ComboBox Grid.Column="1" Grid.ColumnSpan="2" IsEditable="True" ItemsSource="{Binding ObjectChoices}"
+                                    <ComboBox IsEnabled="{Binding NotRecording}" Grid.Column="1" Grid.ColumnSpan="2" IsEditable="True" ItemsSource="{Binding ObjectChoices}"
                                               SelectedItem="{Binding SelectedObjectChoice}"
                                               Text="{Binding ObjectName, UpdateSourceTrigger=LostFocus}"
                                               ToolTip="Choisir l'objet applique son profil (zone, pose, gain, durée, format, filtre, Barlow, suivi) ; le quitter y range les réglages du moment" />
                                     <TextBlock Grid.Row="1" Style="{StaticResource Label}" Text="Filtre" Margin="0,6,8,0" />
-                                    <TextBox Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Margin="0,6,0,0" Height="28" VerticalContentAlignment="Center"
+                                    <TextBox IsEnabled="{Binding FilterEditable}" Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Margin="0,6,0,0" Height="28" VerticalContentAlignment="Center"
                                              Text="{Binding FilterName, UpdateSourceTrigger=LostFocus}" KeyDown="CommitOnEnter"
                                              ToolTip="Par exemple L, IR685, R, V, B : repris dans le nom du fichier" />
                                     <TextBlock Grid.Row="2" Style="{StaticResource Label}" Text="Observateur" Margin="0,6,8,0" />
-                                    <TextBox Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" Margin="0,6,0,0" Height="28" VerticalContentAlignment="Center"
+                                    <TextBox IsEnabled="{Binding NotRecording}" Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" Margin="0,6,0,0" Height="28" VerticalContentAlignment="Center"
                                              Text="{Binding Observer, UpdateSourceTrigger=LostFocus}" KeyDown="CommitOnEnter"
                                              ToolTip="Initiales, pour les noms WinJUPOS et l'en-tête SER" />
                                     <TextBlock Grid.Row="3" Style="{StaticResource Label}" Text="Durée" Margin="0,6,8,0" />
-                                    <ComboBox Grid.Row="3" Grid.Column="1" Margin="0,6,0,0" ItemsSource="{Binding LimitModes}" SelectedItem="{Binding SelectedLimitMode}" />
-                                    <TextBox Grid.Row="3" Grid.Column="2" Width="64" Margin="6,6,0,0" Height="28" VerticalContentAlignment="Center" TextAlignment="Right"
+                                    <ComboBox IsEnabled="{Binding NotRecording}" Grid.Row="3" Grid.Column="1" Margin="0,6,0,0" ItemsSource="{Binding LimitModes}" SelectedItem="{Binding SelectedLimitMode}" />
+                                    <TextBox IsEnabled="{Binding NotRecording}" Grid.Row="3" Grid.Column="2" Width="64" Margin="6,6,0,0" Height="28" VerticalContentAlignment="Center" TextAlignment="Right"
                                              Text="{Binding LimitValueText, UpdateSourceTrigger=LostFocus}" KeyDown="CommitOnEnter"
                                              Visibility="{Binding HasLimit, Converter={StaticResource BoolToVis}}" />
-                                    <TextBlock Grid.Row="4" Style="{StaticResource Label}" Text="Nom" Margin="0,6,8,0" />
-                                    <ComboBox Grid.Row="4" Grid.Column="1" Grid.ColumnSpan="2" Margin="0,6,0,0" ItemsSource="{Binding NameStyles}" SelectedItem="{Binding SelectedNameStyle}"
+                                    <!-- 1.7.2 : récurrence -->
+                                    <TextBlock Grid.Row="4" Style="{StaticResource Label}" Text="Récurrence" Margin="0,6,8,0" />
+                                    <StackPanel IsEnabled="{Binding NotRecording}" Grid.Row="4" Grid.Column="1" Grid.ColumnSpan="2" Orientation="Horizontal" Margin="0,6,0,0">
+                                        <TextBox Width="64" Height="28" VerticalContentAlignment="Center" TextAlignment="Right"
+                                                 Text="{Binding RepeatText, UpdateSourceTrigger=LostFocus}" KeyDown="CommitOnEnter"
+                                                 ToolTip="Nombre de vidéos enregistrées l'une après l'autre (1 : une seule). Il faut une durée limitée." />
+                                        <TextBlock Text="vidéo(s), pause" Margin="8,0,8,0" VerticalAlignment="Center" Foreground="#FFB8C4C8" />
+                                        <TextBox Width="56" Height="28" VerticalContentAlignment="Center" TextAlignment="Right"
+                                                 Text="{Binding RepeatPauseText, UpdateSourceTrigger=LostFocus}" KeyDown="CommitOnEnter"
+                                                 ToolTip="Pause entre deux vidéos de la série, en secondes (0 : la suivante démarre tout de suite). Le filtre reste modifiable pendant la pause." />
+                                        <TextBlock Text="s" Margin="6,0,0,0" VerticalAlignment="Center" Foreground="#FFB8C4C8" />
+                                    </StackPanel>
+                                    <TextBlock Grid.Row="5" Style="{StaticResource Label}" Text="Nom" Margin="0,6,8,0" />
+                                    <ComboBox IsEnabled="{Binding NotRecording}" Grid.Row="5" Grid.Column="1" Grid.ColumnSpan="2" Margin="0,6,0,0" ItemsSource="{Binding NameStyles}" SelectedItem="{Binding SelectedNameStyle}"
                                               ToolTip="WinJUPOS : AAAA-MM-JJ-HHMM_D (heure UT du milieu de la vidéo, D = dixième de minute)" />
-                                    <TextBlock Grid.Row="5" Style="{StaticResource Label}" Text="Dossier" Margin="0,6,8,0" />
-                                    <TextBox Grid.Row="5" Grid.Column="1" Margin="0,6,0,0" Height="28" VerticalContentAlignment="Center" IsReadOnly="True"
+                                    <TextBlock Grid.Row="6" Style="{StaticResource Label}" Text="Dossier" Margin="0,6,8,0" />
+                                    <TextBox IsEnabled="{Binding NotRecording}" Grid.Row="6" Grid.Column="1" Margin="0,6,0,0" Height="28" VerticalContentAlignment="Center" IsReadOnly="True"
                                              Text="{Binding RecordFolder, Mode=OneWay}" ToolTip="{Binding RecordFolder, Mode=OneWay}" />
-                                    <StackPanel Grid.Row="5" Grid.Column="2" Orientation="Horizontal" Margin="6,6,0,0">
+                                    <StackPanel IsEnabled="{Binding NotRecording}" Grid.Row="6" Grid.Column="2" Orientation="Horizontal" Margin="6,6,0,0">
                                         <Button Content="…" Command="{Binding ChooseFolderCommand}" Height="28" MinWidth="32" Margin="0,0,4,0" ToolTip="Choisir le dossier" />
                                         <Button Content="Ouvrir" Command="{Binding OpenFolderCommand}" Height="28" Padding="8,0" ToolTip="Ouvrir le dossier dans l'Explorateur" />
                                     </StackPanel>
-                                    <TextBlock Grid.Row="6" Style="{StaticResource Label}" Text="Télescope" Margin="0,6,8,0" />
-                                    <TextBox Grid.Row="6" Grid.Column="1" Grid.ColumnSpan="2" Margin="0,6,0,0" Height="28" VerticalContentAlignment="Center"
+                                    <TextBlock Grid.Row="7" Style="{StaticResource Label}" Text="Télescope" Margin="0,6,8,0" />
+                                    <TextBox IsEnabled="{Binding NotRecording}" Grid.Row="7" Grid.Column="1" Grid.ColumnSpan="2" Margin="0,6,0,0" Height="28" VerticalContentAlignment="Center"
                                              Text="{Binding Telescope, UpdateSourceTrigger=LostFocus}" KeyDown="CommitOnEnter"
                                              ToolTip="Écrit dans l'en-tête SER ; vide : le télescope du profil NINA" />
-                                    <TextBlock Grid.Row="7" Style="{StaticResource Label}" Text="Fichier" Margin="0,6,8,0" />
-                                    <ComboBox Grid.Row="7" Grid.Column="1" Grid.ColumnSpan="2" Margin="0,6,0,0" ItemsSource="{Binding FileFormats}" SelectedItem="{Binding SelectedFileFormat}" />
+                                    <TextBlock Grid.Row="8" Style="{StaticResource Label}" Text="Fichier" Margin="0,6,8,0" />
+                                    <ComboBox IsEnabled="{Binding NotRecording}" Grid.Row="8" Grid.Column="1" Grid.ColumnSpan="2" Margin="0,6,0,0" ItemsSource="{Binding FileFormats}" SelectedItem="{Binding SelectedFileFormat}" />
                                 </Grid>
+                                <TextBlock Style="{StaticResource HintAuto}" Text="{Binding RepeatHint}" />
                                 <TextBlock Style="{StaticResource Hint}" Text="{Binding FileFormatHint}" />
                                 <TextBlock Style="{StaticResource Hint}"
                                            Text="Pendant l'enregistrement, zone, binning, format et couleur sont bloqués ; gain et pose restent réglables. Un fichier .txt des réglages accompagne chaque vidéo." />
@@ -450,6 +464,17 @@
                                     <Button Content="Valeurs de départ" Command="{Binding DefaultProfileCommand}" Height="28" Padding="10,0"
                                             ToolTip="Oublie le profil enregistré de l'objet et applique ses valeurs de départ (gain et Barlow inchangés)" />
                                 </StackPanel>
+                                <!-- Jalon E1 : empilement rapide de la vidéo -->
+                                <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+                                    <Button Content="Empiler la dernière vidéo" Command="{Binding StackLastCommand}" Height="28" Padding="10,0" Margin="0,0,6,0"
+                                            ToolTip="Ouvre la fenêtre Empilement avec la dernière vidéo enregistrée par Pianeta" />
+                                    <Button Content="Empilement…" Command="{Binding OpenStackCommand}" Height="28" Padding="10,0"
+                                            ToolTip="Ouvre la fenêtre Empilement pour n'importe quelle vidéo SER ou AVI" />
+                                </StackPanel>
+                                <!-- Jalon E3 -->
+                                <Button Content="Empiler la dernière série" Command="{Binding StackSeriesCommand}" Height="28" Padding="10,0" Margin="0,6,0,0"
+                                        HorizontalAlignment="Left"
+                                        ToolTip="Ouvre la fenêtre Empilement avec les vidéos de la dernière série (Récurrence), prêtes à être empilées à la suite" />
                             </StackPanel>
                         </Expander>
 

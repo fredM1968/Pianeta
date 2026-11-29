@@ -102,6 +102,12 @@ namespace Pianeta.Core {
 
         public static double LimitValue { get => GetD(nameof(LimitValue), 60); set => SetD(nameof(LimitValue), value); }
 
+        /// <summary>1.7.2 : récurrence, nombre de vidéos enregistrées à la suite (1 : une seule).</summary>
+        public static double RecordRepeat { get => GetD(nameof(RecordRepeat), 1); set => SetD(nameof(RecordRepeat), value); }
+
+        /// <summary>1.7.2 : pause entre deux vidéos de la série, en secondes (0 : la suivante démarre tout de suite).</summary>
+        public static double RecordRepeatPause { get => GetD(nameof(RecordRepeatPause), 0); set => SetD(nameof(RecordRepeatPause), value); }
+
         /// <summary>Tampon mémoire entre la caméra et le disque, en Mo.</summary>
         public static double BufferMb { get => GetD(nameof(BufferMb), 1024); set => SetD(nameof(BufferMb), value); }
 
@@ -251,6 +257,106 @@ namespace Pianeta.Core {
 
         /// <summary>Hauteur minimale des étoiles proposées (degrés) : plus haut, moins de turbulence et de dispersion.</summary>
         public static double StarMinAlt { get => GetD(nameof(StarMinAlt), 40); set => SetD(nameof(StarMinAlt), value); }
+
+        // Jalon E1 : empilement
+        /// <summary>Dernière vidéo enregistrée par Pianeta (bouton « Dernière vidéo » de la fenêtre Empilement).</summary>
+        public static string LastVideo { get => GetS(nameof(LastVideo), ""); set => SetS(nameof(LastVideo), value); }
+
+        /// <summary>Jalon E3 : vidéos de la dernière série (récurrence), séparées par « | ».</summary>
+        public static string LastSeries { get => GetS(nameof(LastSeries), ""); set => SetS(nameof(LastSeries), value); }
+
+        /// <summary>Rubriques ouvertes de la fenêtre Empilement (null : jamais réglé).</summary>
+        public static string StackSections { get => GetS(nameof(StackSections), null); set => SetS(nameof(StackSections), value); }
+
+        /// <summary>Lecture des couleurs : « Automatique », « Monochrome », « Monochrome (IR, matrice égalisée) », « RGGB »…</summary>
+        public static string StackColor { get => GetS(nameof(StackColor), "Automatique"); set => SetS(nameof(StackColor), value); }
+
+        /// <summary>Part des meilleures images empilées (%).</summary>
+        public static double StackKeepPercent { get => GetD(nameof(StackKeepPercent), 25); set => SetD(nameof(StackKeepPercent), value); }
+
+        /// <summary>Flou avant la mesure de qualité (px), contre le bruit.</summary>
+        public static double StackNoiseSigma { get => GetD(nameof(StackNoiseSigma), 3); set => SetD(nameof(StackNoiseSigma), value); }
+
+        /// <summary>Empilement enregistré avec le blanc à 90 % de la pleine échelle.</summary>
+        public static bool StackNormalize { get => GetB(nameof(StackNormalize), true); set => SetB(nameof(StackNormalize), value); }
+
+        /// <summary>Jalon T4b : dérotation de la vidéo pendant l'empilement.</summary>
+        public static bool StackDerotate { get => GetB(nameof(StackDerotate), false); set => SetB(nameof(StackDerotate), value); }
+
+        /// <summary>Jalon E2 : alignement local pendant l'empilement (coché par défaut depuis la 1.11.5).</summary>
+        public static bool StackLocalAlign { get => GetB(nameof(StackLocalAlign), true); set => SetB(nameof(StackLocalAlign), value); }
+
+        /// <summary>Jalon E2 : côté des zones de l'alignement local (px).</summary>
+        public static double StackLocalBox { get => GetD(nameof(StackLocalBox), 48); set => SetD(nameof(StackLocalBox), value); }
+
+        /// <summary>« TIFF 16 bits », « PNG 16 bits » ou « FITS 16 bits ».</summary>
+        public static string StackFormat { get => GetS(nameof(StackFormat), "TIFF 16 bits"); set => SetS(nameof(StackFormat), value); }
+
+        /// <summary>Enregistrer aussi la version retouchée (couleurs équilibrées, renforcée).</summary>
+        public static bool StackSaveRetouched { get => GetB(nameof(StackSaveRetouched), true); set => SetB(nameof(StackSaveRetouched), value); }
+
+        public static bool RetouchOn { get => GetB(nameof(RetouchOn), true); set => SetB(nameof(RetouchOn), value); }
+
+        public static bool RetouchBalance { get => GetB(nameof(RetouchBalance), true); set => SetB(nameof(RetouchBalance), value); }
+
+        /// <summary>Force du renforcement (%).</summary>
+        public static double RetouchStrength { get => GetD(nameof(RetouchStrength), 100); set => SetD(nameof(RetouchStrength), value); }
+
+        /// <summary>Échelle de base du renforcement (px).</summary>
+        public static double RetouchScale { get => GetD(nameof(RetouchScale), 1.5); set => SetD(nameof(RetouchScale), value); }
+
+        // Jalon T1 : traitement
+        /// <summary>Réglages du traitement (ondelettes, bruit, couleurs, gamma), texte de ProcessSettings.</summary>
+        public static string ProcessSettings { get => GetS(nameof(ProcessSettings), ""); set => SetS(nameof(ProcessSettings), value); }
+
+        /// <summary>Rubriques ouvertes de la fenêtre Traitement (null : jamais réglé).</summary>
+        public static string ProcessSections { get => GetS(nameof(ProcessSections), null); set => SetS(nameof(ProcessSections), value); }
+
+        /// <summary>« TIFF 16 bits », « PNG 16 bits », « FITS 16 bits » ou « JPEG (pour partager) ».</summary>
+        public static string ProcessFormat { get => GetS(nameof(ProcessFormat), "TIFF 16 bits"); set => SetS(nameof(ProcessFormat), value); }
+
+        /// <summary>À l'ouverture d'une image : recaler le rouge et le bleu, équilibrer les couleurs, régler les niveaux.</summary>
+        public static bool ProcessAutoOnOpen { get => GetB(nameof(ProcessAutoOnOpen), true); set => SetB(nameof(ProcessAutoOnOpen), value); }
+
+        /// <summary>1.11.4 : recadrage de l'image traitée enregistrée.</summary>
+        public static bool ProcessCrop { get => GetB(nameof(ProcessCrop), false); set => SetB(nameof(ProcessCrop), value); }
+
+        /// <summary>1.11.4 : taille du cadre de recadrage (px ; 0 : ajustée à l'objet à la première image).</summary>
+        public static double ProcessCropWidth { get => GetD(nameof(ProcessCropWidth), 0); set => SetD(nameof(ProcessCropWidth), value); }
+        public static double ProcessCropHeight { get => GetD(nameof(ProcessCropHeight), 0); set => SetD(nameof(ProcessCropHeight), value); }
+
+        /// <summary>Jalon T4a : rubriques ouvertes de la fenêtre Dérotation.</summary>
+        public static string DerotSections { get => GetS(nameof(DerotSections), null); set => SetS(nameof(DerotSections), value); }
+
+        /// <summary>Jalon T4a : format d'enregistrement de la dérotation.</summary>
+        public static string DerotFormat { get => GetS(nameof(DerotFormat), "TIFF 16 bits"); set => SetS(nameof(DerotFormat), value); }
+
+        /// <summary>Jalon T4a : compensation de l'assombrissement du bord.</summary>
+        public static bool DerotLimbDarkening { get => GetB(nameof(DerotLimbDarkening), true); set => SetB(nameof(DerotLimbDarkening), value); }
+
+        /// <summary>Jalon T4a : recalage fin des images après dérotation.</summary>
+        public static bool DerotRegister { get => GetB(nameof(DerotRegister), true); set => SetB(nameof(DerotRegister), value); }
+
+        /// <summary>1.5.1 : satellites nets (loin du disque, l'image de référence seule).</summary>
+        public static bool DerotSharpSatellites { get => GetB(nameof(DerotSharpSatellites), true); set => SetB(nameof(DerotSharpSatellites), value); }
+
+        /// <summary>Jalon T4a : dossier des dernières images ajoutées.</summary>
+        public static string DerotFolder { get => GetS(nameof(DerotFolder), ""); set => SetS(nameof(DerotFolder), value); }
+
+        /// <summary>1.8.2 : dernier dossier parcouru dans la liste des vidéos de la fenêtre Empilement.</summary>
+        public static string StackBrowseFolder { get => GetS(nameof(StackBrowseFolder), ""); set => SetS(nameof(StackBrowseFolder), value); }
+
+        /// <summary>Jalon T3 : nord en bas de l'image (grille planétographique).</summary>
+        public static bool PlanetNorthDown { get => GetB(nameof(PlanetNorthDown), false); set => SetB(nameof(PlanetNorthDown), value); }
+
+        /// <summary>Jalon T3 : image inversée gauche-droite (renvoi coudé, miroir).</summary>
+        public static bool PlanetMirror { get => GetB(nameof(PlanetMirror), false); set => SetB(nameof(PlanetMirror), value); }
+
+        /// <summary>Jalon T3 : diamètre du télescope (mm), pour le F/D mesuré sur le disque.</summary>
+        public static double ApertureMm { get => GetD(nameof(ApertureMm), 203); set => SetD(nameof(ApertureMm), value); }
+
+        /// <summary>Dossier de la dernière image ouverte dans la fenêtre Traitement.</summary>
+        public static string ProcessFolder { get => GetS(nameof(ProcessFolder), ""); set => SetS(nameof(ProcessFolder), value); }
 
         // Jalon 9 : profils par objet et suivi de planète
         /// <summary>Clé d'un objet : minuscules sans accents (« Vénus » → « venus »).</summary>

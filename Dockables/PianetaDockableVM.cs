@@ -18,8 +18,9 @@ using System.Windows.Threading;
 namespace Pianeta.Dockables {
 
     /// <summary>
-    /// Panneau « Pianeta » de l'onglet Acquisition de NINA : bouton qui ouvre la fenêtre Pianeta, ouverture au démarrage, état de la caméra
-    /// (une seule fenêtre à la fois ; le bouton la ramène au premier plan si elle est déjà ouverte).
+    /// Panneau « Pianeta » de l'onglet Acquisition de NINA : tuile « Ouvrir Pianeta » (1.12.0 : elle ouvre la petite fenêtre de
+    /// lancement, d'où l'on choisit Acquisition / Collimation, Empilement, Dérotation ou Traitement), ouverture au démarrage,
+    /// état de la caméra (une seule fenêtre Acquisition / Collimation à la fois ; ramenée au premier plan si elle est déjà ouverte).
     /// </summary>
     [Export(typeof(IDockableVM))]
     public class PianetaDockableVM : DockableVM {
@@ -58,7 +59,8 @@ namespace Pianeta.Dockables {
             ImageGeometry = new GeometryGroup { Children = { g } };
             ImageGeometry.Freeze();
 
-            OpenCommand = new PianetaCommand(_ => Open());
+            // 1.12.0 : la tuile passe son bouton, pour que la fenêtre de lancement s'ouvre juste dessous
+            OpenCommand = new PianetaCommand(p => LauncherWindow.ShowNear(p as FrameworkElement, Open));
 
             timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
             timer.Tick += (s, e) => RefreshStatus();
@@ -71,9 +73,11 @@ namespace Pianeta.Dockables {
             }
         }
 
+        /// <summary>Tuile « Ouvrir Pianeta » : fenêtre de lancement (les fenêtres Empilement, Traitement et Dérotation s'ouvrent
+        /// de là depuis la 1.12.0, et non plus par trois tuiles du panneau).</summary>
         public ICommand OpenCommand { get; }
 
-        /// <summary>Ouvrir la fenêtre Pianeta au démarrage de NINA (case du panneau, gardée dans le profil).</summary>
+        /// <summary>Ouvrir la fenêtre Acquisition / Collimation au démarrage de NINA (case du panneau, gardée dans le profil).</summary>
         public bool OpenOnStartup {
             get => PianetaSettings.OpenOnStartup;
             set {
@@ -94,6 +98,7 @@ namespace Pianeta.Dockables {
             CameraStatus = connected ? $"Caméra : {name}" : "Aucune caméra connectée dans l'onglet Caméra";
         }
 
+        /// <summary>Fenêtre Acquisition / Collimation (PianetaWindow).</summary>
         private void Open() {
             try {
                 if (window != null) {

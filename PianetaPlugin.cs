@@ -28,7 +28,11 @@ namespace Pianeta {
         public override Task Teardown() {
             PluginLink.Teardown();
             // la fenêtre se ferme avec NINA (fenêtre propriétaire) ; on s'assure seulement que la caméra est rendue
+            Ui.LauncherWindow.CloseCurrent();   // 1.12.0
             Dockables.PianetaDockableVM.CloseWindow();
+            Ui.StackLauncher.Close();   // jalon E1
+            Ui.ProcessLauncher.Close();   // jalon T1
+            Ui.DerotationLauncher.Close();   // jalon T4a
             return base.Teardown();
         }
     }

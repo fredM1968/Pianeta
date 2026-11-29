@@ -1,0 +1,293 @@
+﻿<Window x:Class="Pianeta.Ui.DerotationWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Pianeta · Dérotation" Width="1240" Height="840" MinWidth="900" MinHeight="560"
+        Background="#FF2F3A3D" Foreground="#FFE8E8E8"
+        WindowStartupLocation="CenterOwner">
+    <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVis" />
+        <Style TargetType="TextBlock">
+            <Setter Property="Foreground" Value="#FFE8E8E8" />
+        </Style>
+        <Style x:Key="Label" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="#FFB8C4C8" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Margin" Value="0,0,8,0" />
+        </Style>
+        <Style x:Key="Hint" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="#FF8A9A9E" />
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="Margin" Value="0,4,0,0" />
+        </Style>
+        <Style x:Key="HintAuto" TargetType="TextBlock" BasedOn="{StaticResource Hint}">
+            <Style.Triggers>
+                <Trigger Property="Text" Value="">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="Info" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="#FFE8E8E8" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="Margin" Value="0,6,0,0" />
+            <Style.Triggers>
+                <Trigger Property="Text" Value="">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+        <!-- Rubrique repliable, comme dans la fenêtre Pianeta (1.0.1) -->
+        <Style x:Key="Fold" TargetType="Expander">
+            <Setter Property="Margin" Value="0,6,0,0" />
+            <Setter Property="Foreground" Value="#FFE8E8E8" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Expander">
+                        <DockPanel>
+                            <ToggleButton DockPanel.Dock="Top" Focusable="False" Cursor="Hand"
+                                          Content="{TemplateBinding Header}"
+                                          IsChecked="{Binding IsExpanded, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}">
+                                <ToggleButton.Template>
+                                    <ControlTemplate TargetType="ToggleButton">
+                                        <Border x:Name="Bar" CornerRadius="4" BorderThickness="1" BorderBrush="#FF5A6B70" Padding="10,6">
+                                            <Border.Background>
+                                                <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                                    <GradientStop Color="#FF4A595E" Offset="0" />
+                                                    <GradientStop Color="#FF2C373A" Offset="1" />
+                                                </LinearGradientBrush>
+                                            </Border.Background>
+                                            <DockPanel>
+                                                <Path x:Name="Chevron" DockPanel.Dock="Right" Width="11" Height="11" Margin="8,0,0,0" Stretch="Uniform"
+                                                      VerticalAlignment="Center" Stroke="#FFE8E8E8" StrokeThickness="1.6"
+                                                      Data="M0,0 L5,4 L10,0 M0,5 L5,9 L10,5" />
+                                                <TextBlock x:Name="Title" Text="{Binding Content, RelativeSource={RelativeSource TemplatedParent}}" Foreground="#FFE8E8E8"
+                                                           FontWeight="SemiBold" FontSize="13" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                            </DockPanel>
+                                        </Border>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsChecked" Value="True">
+                                                <Setter TargetName="Chevron" Property="LayoutTransform">
+                                                    <Setter.Value>
+                                                        <RotateTransform Angle="180" />
+                                                    </Setter.Value>
+                                                </Setter>
+                                                <Setter TargetName="Title" Property="Foreground" Value="#FF8FCBF0" />
+                                                <Setter TargetName="Chevron" Property="Stroke" Value="#FF8FCBF0" />
+                                            </Trigger>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter TargetName="Bar" Property="BorderBrush" Value="#FF8FCBF0" />
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </ToggleButton.Template>
+                            </ToggleButton>
+                            <ContentPresenter x:Name="Body" Margin="2,6,2,8" Visibility="Collapsed" />
+                        </DockPanel>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsExpanded" Value="True">
+                                <Setter TargetName="Body" Property="Visibility" Value="Visible" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+
+    <Grid Margin="8">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="8" />
+            <ColumnDefinition Width="400" />
+        </Grid.ColumnDefinitions>
+
+        <!-- Gauche : image choisie ou résultat, barre d'état -->
+        <DockPanel Grid.Column="0">
+            <Border DockPanel.Dock="Bottom" Margin="0,8,0,0" Padding="10,6" Background="#FF263033" CornerRadius="4">
+                <TextBlock Text="{Binding StatusText}" TextWrapping="Wrap" Foreground="#FFB8C4C8" VerticalAlignment="Center" />
+            </Border>
+            <Border DockPanel.Dock="Top" Margin="0,0,0,8" Padding="10,4" Background="#FF263033" CornerRadius="4">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="Afficher" Style="{StaticResource Label}" />
+                    <RadioButton GroupName="DerotView" IsChecked="{Binding ShowSelected, Mode=TwoWay}" VerticalAlignment="Center" Margin="4,0,16,0">
+                        <TextBlock Text="l'image choisie" Foreground="#FFE8E8E8" />
+                    </RadioButton>
+                    <RadioButton GroupName="DerotView" IsChecked="{Binding ShowResult, Mode=TwoWay}" IsEnabled="{Binding HasResult}" VerticalAlignment="Center" Margin="0,0,16,0">
+                        <TextBlock Text="la dérotation" Foreground="#FFE8E8E8" />
+                    </RadioButton>
+                    <CheckBox IsChecked="{Binding ShowGrid}" VerticalAlignment="Center" Margin="8,0,0,0" />
+                    <TextBlock Text="contour et grille" Margin="6,0,0,0" VerticalAlignment="Center" />
+                </StackPanel>
+            </Border>
+            <Border Background="Black" ClipToBounds="True">
+                <Grid x:Name="ImageHost" Background="Transparent" ClipToBounds="True"
+                      MouseWheel="ImageHost_MouseWheel"
+                      MouseLeftButtonDown="ImageHost_LeftDown" MouseLeftButtonUp="ImageHost_LeftUp"
+                      MouseMove="ImageHost_MouseMove" MouseDown="ImageHost_MouseDown"
+                      SizeChanged="ImageHost_SizeChanged">
+                    <Image x:Name="ViewImage" Source="{Binding Image}" Stretch="Uniform" RenderTransformOrigin="0,0">
+                        <Image.RenderTransform>
+                            <TransformGroup>
+                                <ScaleTransform x:Name="ZoomScale" ScaleX="1" ScaleY="1" />
+                                <TranslateTransform x:Name="ZoomShift" X="0" Y="0" />
+                            </TransformGroup>
+                        </Image.RenderTransform>
+                    </Image>
+                    <TextBlock x:Name="ZoomHint" Margin="6,0,0,4" HorizontalAlignment="Left" VerticalAlignment="Bottom"
+                               IsHitTestVisible="False" Opacity="0.75" FontSize="11"
+                               Text="Molette : zoom · glisser : déplacer · clic milieu : ajuster" />
+                    <TextBlock Text="{Binding Caption}" Margin="0,4,8,0" HorizontalAlignment="Right" VerticalAlignment="Top"
+                               IsHitTestVisible="False" Opacity="0.85" FontSize="11" FontFamily="Consolas" />
+                    <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="16" Foreground="#FF8A9A9E" TextWrapping="Wrap"
+                               TextAlignment="Center" MaxWidth="460" IsHitTestVisible="False"
+                               Text="Ajoute plusieurs empilements de la même planète, pris le même soir à quelques minutes d'écart.">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding HasItems}" Value="False">
+                                        <Setter Property="Visibility" Value="Visible" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                </Grid>
+            </Border>
+        </DockPanel>
+
+        <!-- Droite : images, heure, dérotation, enregistrement -->
+        <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel Margin="10,4,10,10">
+
+                <Expander Style="{StaticResource Fold}" Header="Images" IsExpanded="{Binding Folds[DrtImages]}">
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <Button Content="Ajouter des images…" Command="{Binding AddCommand}" Height="30" MinWidth="170" Margin="0,0,6,0"
+                                    ToolTip="Empilements TIFF, PNG ou FITS (Pianeta, AutoStakkert…) : plusieurs à la fois avec Ctrl ou Maj" />
+                            <Button Content="Tout retirer" Command="{Binding ClearCommand}" Height="30" MinWidth="110" />
+                        </StackPanel>
+                        <ListBox ItemsSource="{Binding Items}" SelectedItem="{Binding SelectedItem}" Margin="0,8,0,0"
+                                 Background="Transparent" BorderThickness="0" Foreground="#FFE8E8E8"
+                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <Border BorderBrush="#FF5A6B70" BorderThickness="1" CornerRadius="4" Padding="8,6" Margin="0,0,0,4" Background="#FF263033">
+                                        <StackPanel>
+                                            <DockPanel>
+                                                <Button DockPanel.Dock="Right" Content="Retirer" Height="22" Padding="8,0" Margin="6,0,0,0"
+                                                        Command="{Binding DataContext.RemoveCommand, RelativeSource={RelativeSource AncestorType=ListBox}}"
+                                                        CommandParameter="{Binding}" />
+                                                <CheckBox DockPanel.Dock="Left" IsChecked="{Binding Include}" VerticalAlignment="Center" Margin="0,0,8,0"
+                                                          ToolTip="Prendre cette image dans la moyenne" />
+                                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" Foreground="#FFE8E8E8" VerticalAlignment="Center"
+                                                           TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}" />
+                                            </DockPanel>
+                                            <DockPanel Margin="0,6,0,0">
+                                                <TextBlock DockPanel.Dock="Left" Text="UT" Style="{StaticResource Label}" Width="24" />
+                                                <TextBox Text="{Binding DateText, UpdateSourceTrigger=PropertyChanged}" Height="24" VerticalContentAlignment="Center"
+                                                         ToolTip="Heure de l'image en temps universel (milieu de la vidéo)" />
+                                            </DockPanel>
+                                            <TextBlock Text="{Binding DateSource}" Style="{StaticResource HintAuto}" />
+                                            <TextBlock Text="{Binding Info}" Style="{StaticResource Info}" FontSize="11" />
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                        <Button Content="Réajuster les contours" Command="{Binding RefitCommand}" Height="28" HorizontalAlignment="Left" MinWidth="180" Margin="0,4,0,0"
+                                ToolTip="Refait le contour de chaque image (bord réel, axe des bandes pour Jupiter)" />
+                        <TextBlock Style="{StaticResource Hint}"
+                                   Text="Clique sur une image pour la voir avec son contour et sa grille. L'heure vient du FITS (empilement de Pianeta) ou du nom du fichier (FireCapture, WinJUPOS) ; c'est le milieu de la vidéo qu'il faut." />
+                    </StackPanel>
+                </Expander>
+
+                <Expander Style="{StaticResource Fold}" Header="Planète et heure" IsExpanded="{Binding Folds[DrtTime]}">
+                    <StackPanel>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="70" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <TextBlock Style="{StaticResource Label}" Text="Planète" />
+                            <ComboBox Grid.Column="1" ItemsSource="{Binding PlanetChoices}" SelectedItem="{Binding SelectedPlanet}" />
+                            <TextBlock Grid.Row="1" Style="{StaticResource Label}" Text="Heure UT" Margin="0,8,8,0" />
+                            <DockPanel Grid.Row="1" Grid.Column="1" Margin="0,8,0,0">
+                                <Button DockPanel.Dock="Right" Content="Milieu" Command="{Binding MidTimeCommand}" Height="26" Padding="10,0" Margin="6,0,0,0"
+                                        ToolTip="Heure du milieu de la série (moyenne des heures des images prises)" />
+                                <TextBox Text="{Binding TargetText, UpdateSourceTrigger=PropertyChanged}" Height="26" VerticalContentAlignment="Center"
+                                         ToolTip="Heure à laquelle toutes les images sont ramenées (temps universel)" />
+                            </DockPanel>
+                        </Grid>
+                        <TextBlock Text="{Binding TimeInfo}" Style="{StaticResource Info}" />
+                        <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                            <CheckBox IsChecked="{Binding NorthDown}" VerticalAlignment="Center" />
+                            <TextBlock Text="Nord en bas" Margin="8,0,0,0" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+                            <CheckBox IsChecked="{Binding Mirror}" VerticalAlignment="Center" />
+                            <TextBlock Text="Images inversées gauche-droite (renvoi coudé)" Margin="8,0,0,0" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <TextBlock Style="{StaticResource Hint}"
+                                   Text="Ces deux réglages sont les mêmes que dans la fenêtre Traitement : la dérotation doit savoir de quel côté est le nord et dans quel sens tourne la planète." />
+                    </StackPanel>
+                </Expander>
+
+                <Expander Style="{StaticResource Fold}" Header="Dérotation" IsExpanded="{Binding Folds[DrtRun]}">
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <CheckBox IsChecked="{Binding FineRegister}" VerticalAlignment="Center" />
+                            <TextBlock Text="Recalage fin sur les détails" Margin="8,0,0,0" VerticalAlignment="Center"
+                                       ToolTip="Après dérotation, chaque image est recalée sur la référence par corrélation des détails (±4 px)" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+                            <CheckBox IsChecked="{Binding SharpSatellites}" VerticalAlignment="Center" />
+                            <TextBlock Text="Satellites nets (loin du disque : la référence seule)" Margin="8,0,0,0" VerticalAlignment="Center"
+                                       ToolTip="Un satellite bouge pendant la série : au-delà de 1,1 rayon du centre, seule l'image de référence est gardée, sans traînée" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+                            <CheckBox IsChecked="{Binding LimbDarkening}" VerticalAlignment="Center" />
+                            <TextBlock Text="Compenser l'assombrissement du bord" Margin="8,0,0,0" VerticalAlignment="Center"
+                                       ToolTip="Un détail amené du bord vers le centre retrouve la luminosité qu'il aurait au centre" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                            <Button Content="Dérotation" Command="{Binding RunCommand}" Height="30" MinWidth="130" Margin="0,0,6,0" />
+                            <Button Content="Arrêter" Command="{Binding CancelCommand}" Height="30" MinWidth="90" Margin="0,0,6,0" />
+                            <Button Content="Traiter le résultat" Command="{Binding ProcessCommand}" Height="30" MinWidth="140"
+                                    ToolTip="Ouvre le résultat dans la fenêtre Traitement (déconvolution, ondelettes, couleurs)" />
+                        </StackPanel>
+                        <TextBlock Text="{Binding ResultText}" Style="{StaticResource Info}" />
+                        <TextBlock Style="{StaticResource Hint}"
+                                   Text="Les images sont ramenées à l'heure choisie dans le cadre de celle qui en est la plus proche, puis moyennées (luminosités égalisées sur le disque). Près du bord, chaque image ne compte que là où elle voit bien le détail. Vérifie d'abord le contour de chaque image." />
+                    </StackPanel>
+                </Expander>
+
+                <Expander Style="{StaticResource Fold}" Header="Enregistrer" IsExpanded="{Binding Folds[DrtSave]}">
+                    <StackPanel>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="70" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Style="{StaticResource Label}" Text="Format" />
+                            <ComboBox Grid.Column="1" ItemsSource="{Binding FormatChoices}" SelectedItem="{Binding SelectedFormat}" />
+                        </Grid>
+                        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                            <Button Content="Enregistrer" Command="{Binding SaveCommand}" Height="30" MinWidth="130" Margin="0,0,6,0" />
+                            <Button Content="Ouvrir le dossier" Command="{Binding OpenFolderCommand}" Height="30" MinWidth="160" />
+                        </StackPanel>
+                        <TextBlock Text="{Binding SavedText}" Style="{StaticResource Info}" />
+                        <TextBlock Style="{StaticResource Hint}"
+                                   Text="L'image va à côté de l'image de référence, avec un nom à la WinJUPOS qui porte l'heure de la dérotation (« 2026-02-24-2103_1-Jup_pianeta_derot2 ») ; en FITS, l'heure est aussi dans DATE-OBS." />
+                    </StackPanel>
+                </Expander>
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</Window>

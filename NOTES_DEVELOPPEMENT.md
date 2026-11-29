@@ -3,6 +3,521 @@
 Journal des jalons, des choix techniques, des mesures de précision et des tests, du 19 au 23/11/2026. Le mode d'emploi
 est dans `LISEZMOI.md` et dans le manuel utilisateur ; la compilation et la diffusion sont décrites à la fin.
 
+Version 1.12.0 (29/11/2026), « fenêtre de lancement ». Demande de Fred : dans le panneau de l'onglet Acquisition, ne
+garder que la tuile « Ouvrir Pianeta » ; elle ouvre une petite fenêtre à quatre tuiles (Acquisition / Collimation,
+Empilement, Dérotation, Traitement), et un clic sur l'une d'elles referme la petite fenêtre et ouvre la fenêtre
+correspondante. Nouveau Ui/LauncherWindow.xaml(.cs) : une seule à la fois (ramenée au premier plan par un nouveau clic
+sur la tuile du panneau), posée sous la tuile (le bouton est passé en paramètre de la commande), gardée dans la zone
+de travail de l'écran où elle s'ouvre (passe au-dessus de la tuile si la place manque dessous), au centre de NINA si
+la tuile n'est pas visible ; Échap la referme ; elle se ferme d'abord, puis ouvre la fenêtre choisie (qui passe
+devant NINA). Boutons sans style à clé (style des boutons de NINA), icônes reprises du panneau, nouvelle icône pour
+Acquisition / Collimation (étoile défocalisée). Panneau : commandes Empiler, Traiter et Dérotation retirées ;
+« Lancer au démarrage » ouvre toujours la fenêtre Acquisition / Collimation directement. Titre de la fenêtre
+principale : « Pianeta · Acquisition / Collimation », comme les trois autres. LISEZMOI et AvantInstallation.txt
+suivent.
+
+Version 1.11.5 (28/11/2026). Tests de la 1.11.4 passés (1 à 7 : compilation, « Traitement en cours », recadrage :
+cadre, taille saisie, « Carré », glissé, image enregistrée recadrée, image suivante) ; 8 : dérotation et alignement
+local, 28,9 s ; par rapport à l'alignement local seul de la 1.11.3, écart des zones 0,06 / 0,04 px (0,44 / 0,27 en
+1.11.3) ; reste un décalage de rotation de 0,23 px au centre (la dérotation date l'image du milieu de la vidéo, le
+recentrage seul de l'instant moyen des images gardées, environ 7 s plus loin) ; détail / global +3,5 % (+3,0 % en
+1.11.3, +3,6 % pour l'alignement local seul).
+Demande de Fred : l'alignement local n'est plus un essai, et il est coché par défaut (réglage gardé dans le profil
+pour qui l'a déjà changé). Fred : « l'outil Pianeta est maintenant devenu très performant par rapport à ce qui existe
+actuellement sur le marché ».
+Installateur (J10d), même version : descriptions courte et longue, étiquettes et AssemblyDescription mises à jour
+dans AssemblyInfo.cs (empilement, alignement local, dérotation, traitement, recadrage) ; Publier.ps1 lit désormais
+ShortDescription, LongDescription et Tags dans AssemblyInfo.cs pour écrire manifest.json (plus de copie à tenir à
+jour), avec un saut de paragraphe avant chaque section ; AvantInstallation.txt cite les boutons « Empiler »,
+« Traiter » et « Dérotation » du panneau, et le manuel n'est copié que s'il est fourni.
+
+Version 1.11.4 (28/11/2026). Tests de la 1.11.3 passés :
+- Jupiter, alignement local seul : 123 zones, 2,8 px, 90 % ; empilement 27,9 s (×2,4 ; 32,0 s en 1.11.2, 41,0 s en
+  1.11.0) ; empilement brut : détail / global +3,6 % (0,7–2 px), puissance ×1,22 / ×1,38 / ×1,22 (10–20, 7–10,
+  5–7 px), au moins celui de la 1.11.0 ; géométrie / global : écart des zones 0,39 / 0,09 px, 0,84 au plus (0,71 /
+  0,38 et 2,2 en 1.11.0) ;
+- Jupiter, dérotation et alignement local : 29,9 s (13,8 s pour la dérotation seule) ; détail +3,0 % ; même instant que
+  l'alignement local seul (aucune trace de rotation entre les deux : 0,02 px au centre), mais déformation fixe de
+  0,44 px et décalage de 0,4 px en x : celle de la référence (50 meilleures images, souvent du même moment de bonne
+  turbulence), le recentrage n'étant pas fait avec la dérotation ;
+- Lune : 1 852 zones, 2,5 px, 95 % ; 9,1 s ; « résultat tout à fait satisfaisant après le traitement ».
+Corrections et demandes de Fred :
+- recentrage de l'alignement local aussi avec la dérotation (images de l'échantillon dérotées comme pour l'empilement) ;
+- fenêtre Traitement, « Traitement en cours : déconvolution, ondelettes, bruit… » (ou « ondelettes, bruit », ou
+  « finitions et niveaux ») sur l'image, avec une barre d'attente, quand un calcul dure plus de 0,3 s ; gardé tant que
+  des calculs s'enchaînent ;
+- fenêtre Traitement, rubrique « Recadrage » (`ProcessViewModel.Crop.cs`) : case « Recadrer l'image enregistrée »,
+  largeur × hauteur saisies (Entrée), « Ajuster à l'objet » (pixels au-dessus de 15 % du niveau, bornes à 0,2 et
+  99,8 % pour ignorer les satellites, marge de 12 % de chaque côté, 20 px au moins), « Centrer sur l'objet » (centre
+  pondéré), « Carré » ; cadre en pointillé sur l'image, extérieur assombri, glissé à la souris (ailleurs, le glissé
+  déplace toujours l'image zoomée) ; taille gardée dans le profil, cadre recentré sur l'objet à chaque image ; seule
+  l'image enregistrée est recadrée (nom inchangé, taille rappelée sous « Enregistrer »).
+
+Version 1.11.3 (28/11/2026). Tests de la 1.11.2 passés :
+- compilation ; boutons du haut de la liste des vidéos lisibles et fonctionnels ;
+- Jupiter, alignement local seul : 122 zones, 2,8 px, 90 % ; empilement 32,0 s (11,6 s sans, 41,0 s en 1.11.0) ;
+  empilement brut comparé à celui de la 1.11.0 : géométrie plus proche de l'empilement global (écart des zones
+  0,48 / 0,28 px au lieu de 0,71 / 0,38), mais gain un peu plus faible (puissance / global aux périodes 10–20, 7–10,
+  5–7 px : ×1,20, ×1,32, ×1,14 au lieu de ×1,22, ×1,36, ×1,24 ; bruit au-delà de la coupure inchangé) : référence
+  « meilleure image de chaque cinquantième » moins nette que les 50 meilleures ;
+- Jupiter, dérotation et alignement local : 123 zones, 2,8 px, 90 % ; 34,0 s (13,8 s pour la dérotation seule) ; légende
+  « déroté · alignement local », fichier « _derot_local » ; détails identiques à l'alignement local seul (vidéo de
+  91 s) ; aucun défaut au bord ; géométrie à 0,3 px de l'empilement global ;
+- Lune, alignement local : 1 852 zones, 2,5 px, 95 % ; 8,6 s (7,6 s en 1.11.0 : la zone utile couvre toute l'image) ;
+  Fred trouve le traitement meilleur qu'avec la 1.11.0.
+Corrections :
+- référence : de nouveau les 50 meilleures images gardées ; planète sans dérotation : champ moyen de 100 images
+  gardées réparties sur la vidéo (au plus le cinquième des images gardées), mesuré avant l'empilement, retiré du champ
+  de chaque image : l'image empilée garde la géométrie moyenne des images gardées (milieu de la vidéo) avec la
+  référence la plus nette ; environ 5 % de temps en plus sur Jupiter ; pas de recentrage avec la dérotation (elle
+  ramène déjà chaque image au milieu) ni en mode surface ;
+- décalage local appliqué pixel par pixel seulement dans la boîte où le champ n'est pas nul (nœuds touchés par une
+  zone, plus une maille), réunie à celle de la dérotation ; ailleurs `AccumulateShiftedExcept` (simple décalage). La
+  dérotation seule montrait le coût de la lecture pixel par pixel (+2,2 s pour la boîte du disque) ;
+- texte d'aide : 2 à 3 fois plus long sur une planète, un peu plus sur la Lune.
+
+Version 1.11.2 (28/11/2026). Tests de la 1.10.0 (aperçu fidèle) et de la 1.11.0 / 1.11.1 passés :
+- 1.10.0 : « Ajusté, ×0,xx » et image plus nette ; zooms nets (peu pixelisé à ×3) ; avant / après immédiat ; curseur
+  des images : netteté revenue presque tout de suite ; même comportement dans la fenêtre Dérotation ;
+- 1.11.0, vidéo complète du 06/02 (7 353 images, 30 % gardées = 2 206) : 123 zones de 48 px, décalage local 2,8 px,
+  90 % retenues ; empilement 11,6 s sans, 41,0 s avec (×3,5 ; analyse 146 à 154 s à part) ; images traitées par
+  Fred : local / global +14 / +13 / +12 / +9 / +5 / +3 % (0,7–1,4 … 4–8 px), corrélation des détails 0,93 à 0,998,
+  fond identique ; Fred juge le gain réel ;
+- zones de 32, 48, 64 px (empilements bruts, même traitement refait en Python) : +11 / +10 / +9 / +7 / +4 %,
+  +10 / +9 / +8 / +6 / +4 %, +8 / +8 / +6 / +5 / +3 % ; bruit au-delà de la coupure optique (périodes de 2 à 3 px)
+  inchangé (0,94 à 1,0) pour les trois : 48 px gardé par défaut ;
+- Lune (AVI 1 280 × 960, 300 images, 90 gardées) : 1 893 zones, décalage 2,5 px, 94 % retenues, 7,6 s ; traité :
+  +15 / +13 / +10 / +8 / +5 / +3 %, corrélation 0,98 à 0,998 ;
+- avec la dérotation : alignement local ignoré et signalé, comme prévu (empilement déroté 13,8 s).
+Corrections et suites demandées :
+- alignement local et dérotation ensemble : la référence et la mesure se font sur la luminance recalée et dérotée ; le
+  décalage local s'ajoute à la position de lecture de la dérotation (`ImageMath.AccumulateField` reçoit la carte de la
+  dérotation) ; la déformation de la dérotation entre p et p + d (moins d'un millième de pixel) est négligée ;
+- référence : la meilleure image de chaque cinquantième de la vidéo (numéros d'image), complétée par les meilleures
+  restantes ; avant, les 50 meilleures, qui peuvent être groupées dans le temps : la géométrie de l'image empilée
+  était celle de leur instant moyen (jusqu'à ±45 s sur 91 s, 0,4° de méridien central). Python, vidéo découpée :
+  instant moyen 215 et 229 au lieu de 210 et 227 (milieux 223 et 234), même gain (+10 / +6 / +3 / +2 %) ;
+- mesure dans la même lecture que l'empilement (avant : une lecture de plus de chaque image), luminance recalée en
+  bilinéaire et floutée seulement sur la zone utile (zones et marge de recherche) ;
+- liste des vidéos : les quatre boutons d'icône du haut prennent le style des boutons de NINA (avant : style à clé
+  sans BasedOn, donc bouton gris clair de Windows avec une icône claire, illisible).
+
+Version 1.11.1 (28/11/2026). Tests de la 1.11.0 : 1 (compilation) et 2 (réglages) passés. Test 3 à refaire : les deux
+images envoyées (« _derot_traite_1 » et « _2 ») venaient du même empilement déroté (détails identiques, corrélation 1,000,
+luminosité +1 %) ; la dérotation était cochée, donc l'alignement local sauté.
+Correction (signalée par Fred) : fenêtre Empilement, après un empilement, « Ouvrir une vidéo… » puis la même vidéo :
+l'empilement restait affiché, analyse comprise, jusqu'à la fermeture de la fenêtre. La liste des vidéos ne rouvrait pas
+la vidéo déjà ouverte (garde-fou de la 1.8.2, pour que l'ouverture de la liste, qui sélectionne la vidéo courante, ne
+remette pas tout à zéro). Désormais un double-clic, Entrée ou « Ouvrir » sur cette vidéo la rouvre (image de la vidéo,
+analyse et empilement remis à zéro, réglages gardés) ; un simple clic ne change toujours rien, et une vidéo ouverte par
+un clic dans la liste n'est pas rouverte par le double-clic qui suit.
+
+Version 1.11.0 (27/11/2026). Tests de la 1.10.0 pas encore faits (aperçu fidèle) ; ils restent à passer avec ceux-ci.
+E2, alignement local (essai), à la demande de Fred après les mesures ci-dessous (version 1.10.0) :
+- `LocalAlign` (nouveau) : référence = 50 meilleures images gardées (luminance, alignement global), floutée de 2,5 px ;
+  zones de 48 px par défaut (32 à 128, réglage « Zones ») tous les demi-côtés, gardées si 75 % de la zone dépasse 30 %
+  du niveau de l'objet (toute l'image en mode surface) et si elle est contrastée ; 2 500 zones au plus (pas élargi) ;
+- décalage de chaque zone dans chaque image : corrélation normalisée en partant du décalage global arrondi, montée vers
+  le meilleur des 8 voisins (± 6 px), parabole ; mesure écartée sous 0,5 ou au bord de la recherche ;
+- champ lissé (gaussienne d'un demi-côté, coupée à 3 σ) sur une grille d'un quart de côté, ramené vers 0 là où les
+  zones manquent (poids sous la moitié du maximum) ; `ImageMath.AccumulateField` : bicubique au décalage global plus
+  local (interpolé en bilinéaire sur la grille), même règle de bord que `AccumulateShifted` ;
+- ignoré avec la dérotation (note dans la barre d'état) ; nom du fichier et de l'image envoyée au Traitement avec
+  « _local » ; bilan sous la case et dans la barre d'état (zones, décalage local moyen, part des mesures retenues) ;
+- même algorithme refait en Python sur la vidéo découpée, deux moitiés indépendantes : zones de 48 px, 119 zones,
+  décalage local 2,6 px en moyenne, 92 % des mesures retenues, détails +9 / +5 / +3 / +2 % (0,7–1,4 / 1–2 / 1,5–3 /
+  2–4 px), bruit inchangé ; 32 px : +11 / +6 / +4 / +3 % mais bruit +4 à +8 % aux échelles moyennes ; 64 px :
+  +6 / +4 / +2 / +2 %, 99 % retenues.
+
+Version 1.10.0 (27/11/2026). Tests de la 1.9.0 passés (filtre de Wiener). Nouveau traitement de Fred avec Wiener
+(PianetaEmpilement_traite.tif ; Richardson-Lucy 4 px, 10 itérations, 3σ ; Wiener flou 3,25 px, force 1,1 ; ondelettes
++160, +95, +100, +80, +30, 0 % ; bruit 3,75σ, 1σ, 0,5σ), recalé sur celui de Planet Engine (Wiener 5 px, force 1,12) :
+- gain traité / brut aux échelles 0,7–1,4 / 1–2 / 1,5–3 / 2–4 / 3–6 / 4–8 / 6–12 px : Planet Engine ×5,1 ×3,4 ×2,6
+  ×2,3 ×1,9 ×1,7 ×1,5 ; Pianeta 1.9.0 ×3,6 ×3,5 ×3,0 ×2,7 ×2,3 ×2,0 ×1,7 ; bruit du fond 0,00033 contre 0,00075 ;
+  chrominance 4,0 % contre 4,4 % ; Planet Engine garde l'échelle de la coupure optique (contour plus net de la Tache
+  rouge, grain) ;
+- bord : plus d'anneau secondaire ; passe-haut au bord +4,2 / −4,2 % contre +3,9 / −3,7 % pour Planet Engine.
+Bord de la planète (suite n° 2), essai abandonné : chaîne de Fred refaite en Python (corrélation 0,995 avec son image),
+disque prolongé au-delà du bord (valeur du bord recopiée de proche en proche, raccord adouci) avant Richardson-Lucy,
+Wiener et ondelettes, puis renforcement retiré dans la bande du bord. Le liseré disparaît, mais le bord devient un
+halo flou (la chute naturelle du bord, 20 à 30 px sur Jupiter, n'est plus renforcée) avec un sillon sombre au raccord ;
+un raccord franc fait pire (Wiener l'amplifie en ondulations de 8 à 10 px). Le bord de la 1.9.0 étant au niveau de
+Planet Engine, rien n'est intégré.
+Aperçu fidèle (suite n° 3), fenêtres Empilement, Traitement et Dérotation (`SharpPreview`) :
+- WPF agrandissait en bilinéaire (détails près de la limite des pixels atténués de 20 à 40 %, selon la phase) et
+  réduisait sans filtre (crénelage) ; le zoom était compté par rapport à l'image ajustée, pas en pixels ;
+- grandissement réel m = pixels de l'écran par pixel de l'image (mise à l'échelle de Windows comprise) ; m < 3 : la
+  partie visible est recalculée à la résolution de l'écran (Lanczos à 3 lobes, élargi de 1/m pour une réduction),
+  posée par-dessus l'image pixel pour pixel ; m = 1 et m ≥ 3 : plus proche voisin ;
+- dépassement de Lanczos sur un bord : 11 % pour un bord franc d'un pixel, moins de 0,5 % dès un flou de 0,7 px (les
+  images planétaires n'ont pas de bord plus franc) ;
+- recalcul tout de suite au zoom, au déplacement et au changement d'image ; images changées en rafale (curseur des
+  images de la vidéo) : l'image de WPF suit, le calcul attend 120 ms de calme ;
+- l'aide du zoom donne m (« Ajusté, ×0,87 », « ×1,6 », « ×3,1 (pixels) »).
+E2 (alignement local), essais en Python sur la vidéo découpée par Fred (SER/Alignement, 2026-02-06-1957_7 passée par
+PIPP : 400 images RVB 500 × 400, 5,2 s à 79 i/s, gain 387, 7,75 ms) :
+- 115 points de 48 px tous les 24 px ; décalage de chaque point par corrélation (flou 2,5 px) sur l'empilement global ;
+  champ lissé à 24 px, image recalée point par point (bicubique) ;
+- mesure sur deux moitiés indépendantes (images paires / impaires, chacune avec sa propre référence) : signal = covariance
+  des deux moitiés par échelle, bruit = écart des moitiés ;
+- décalages locaux : signal +9 % de 0,7 à 1,4 px, +5 % de 1 à 2 px, +2 % de 1,5 à 4 px, rien au-delà ; bruit inchangé ;
+  après le traitement de Fred : détails +2 à +4 %, à peine visibles ;
+- sélection locale (meilleures 30 % zone par zone) : équivaut à l'empilement global de deux fois plus d'images (60 %),
+  +1 à 2 % de signal à bruit égal ; les deux ensemble : idem ;
+- pourquoi si peu : la déformation locale vaut environ 0,75 px par zone de 48 px, mais une image seule la mesure à
+  2,5 px près en horizontal (les bandes ne fixent pas le décalage horizontal) et 1,25 px en vertical (simulation sur
+  l'empilement, même bruit : 5,6 par pixel pour 126 sur le disque) ; deux images à 13 ms d'écart sont déjà
+  indépendantes (corrélation 0,05 à 0,3), on ne peut donc pas moyenner dans le temps ;
+- conforme à Planet Engine (+5 à 10 % sur les détails de 15 à 30 px de l'empilement brut) et à AutoStakkert
+  (25/11/2026 : pas mieux que l'empilement global).
+
+Version 1.9.0 (27/11/2026). Tests de la 1.8.2 passés (liste des vidéos). Comparaison de Fred avec Planet Engine 0.92.3
+(même vidéo 2026-02-06-1957_7, 30 %), fichiers du dossier Comparatif :
+- empilements bruts presque identiques (écart rms 0,4 %) ; Planet Engine (sélection locale) a 5 à 10 % de contraste de
+  plus sur les détails de 15 à 30 px, rien de plus fin ;
+- traités : sur les détails réels (3 à 12 px, au-dessus de la limite optique de 4,5 px à F/30), Pianeta renforce
+  autant ou plus (×2,3 à ×4 contre ×1,7 à ×2,6) ; Planet Engine renforce l'échelle du pixel (×5,5, grain : bruit du fond
+  ×6,2) et sature davantage les couleurs (+30 %) : d'où son aspect plus « piqué ». Avec la couche 1 px à +600 %, la
+  couche 2 px à +285 % et la réduction du bruit de la couche 1 à 0,5σ, Fred obtient un rendu proche ;
+- suites décidées avec Fred, dans l'ordre : filtre de Wiener, bord (anneaux de la déconvolution), aperçu plus fidèle,
+  puis E2 (alignement local) sur une vidéo découpée.
+Filtre de Wiener (rubrique Déconvolution, réorganisée : Optique commune, puis Richardson-Lucy, puis Wiener) :
+- G = H / (H² + K) sur la luminance, une passe, après Richardson-Lucy s'il est actif ; H : transformée de la tache
+  optique (Airy obstruée au F/D et aux pixels de la rubrique) élargie d'un flou gaussien « Flou » ; K = 10^−(1+force) ;
+- essais sur l'empilement brut de Fred : un flou gaussien seul, à K constant, ne renforce que le pixel (flou 3,6 px)
+  ou fait des « vers » (flou 8 à 10 px, K petit) ; un Wiener empirique (spectre mesuré, bruit pris au-delà de la
+  coupure) échoue, le bruit n'étant pas blanc après dématriçage et recalage. Avec la tache optique, flou 3 à 5 px et
+  K = 1e-3 (force 2) : détails de 1 à 3 px ×2 à ×4, sans texture ni anneau au bord ; K = 3e-4 : légère texture ;
+  1e-4 : texture régulière près de la coupure optique. Départ : flou 4 px, force 2.
+
+Version 1.8.2 (27/11/2026). Tests de la 1.8.1 passés : méridiens identiques à WinJUPOS le 06/02 et le 15/04/2026, sauf
+le système I du 06/02 (151,4° contre 151,3° : 151,36° calculés ; l'origine du système I de l'UAI, 67,1°, n'est donnée
+qu'au dixième, écart constant de 0,01° à 0,09° d'après les deux dates, laissé tel quel). Vidéos de Lune de Fred
+(dossier AVI) : AVI RVB 24 bits 1280 × 960 non compressés, 15 i/s, 50 à 110 images : lisibles, mais trop courtes et
+trop bruitées pour mesurer l'apport de E2 ; conseillé : SER brut 8 bits, 350 à 800 images, moins de 250 Mo.
+Demande de Fred : « Ouvrir une vidéo… » de la fenêtre Empilement ouvre une liste au lieu de la boîte de dialogue :
+- fenêtre « Choisir une vidéo » (`VideoBrowserWindow`), non modale, posée sur la colonne des réglages pour laisser
+  l'aperçu visible ; dossier de la vidéo ouverte, sinon le dernier parcouru (gardé), la dernière vidéo, le dossier
+  d'enregistrement ; chemin à saisir, dossier parent (aussi Retour arrière), relecture, choix d'un dossier, dossier des
+  vidéos de Pianeta ;
+- dossier parent, sous-dossiers (avec leur nombre de vidéos) puis vidéos SER et AVI rangées par nom ; pour chacune,
+  lue en arrière-plan : format, taille, couleur et bits, nombre d'images, durée, date de début (UT) ou du fichier,
+  poids ;
+- un clic sur une vidéo l'affiche dans la fenêtre Empilement après 250 ms (le défilement au clavier n'ouvre pas chaque
+  vidéo traversée) : première image, description, ligne de dérotation ; double-clic, Entrée ou « Ouvrir » la garde et
+  ferme la liste ; Ctrl ou Maj pour en choisir plusieurs, puis « Ajouter à la série » ;
+- refusé pendant un calcul ou une série de la fenêtre Empilement (message dans la liste).
+
+Version 1.8.1 (26/11/2026). Tests de la 1.8.0 passés (série depuis l'acquisition, six vidéos du 06/02, annulation,
+liste, dérotation de la série). Écart de 0,2° avec WinJUPOS sur les méridiens centraux (I 151,5°, II 108,6°, III 6,1°
+contre 151,3°, 108,4°, 5,9° le 06/02/2026 à 20:01 UT) :
+- l'écart ne venait presque pas des orbites : VSOP87 ne déplace ce méridien que de 0,02°. Il venait de la phase.
+  WinJUPOS, comme l'Astronomical Almanac, donne le méridien central du disque éclairé : sur l'équateur, milieu entre le
+  bord et le terminateur, soit une correction de −signe(δ)·asin(sin²(δ/2)), δ étant l'écart en longitude entre les
+  points sous-terrestre et sous-solaire (−0,14° ce soir-là, phase 5,6° ; jusqu'à ±0,6° en quadrature pour Jupiter,
+  plusieurs degrés pour Mars). Vérifié par un calcul direct sur l'équateur (arc visible et éclairé) : même valeur au
+  millième de degré. Corrigés : I 151,36°, II 108,40°, III 5,91° pour 151,3°, 108,4°, 5,9° dans WinJUPOS ;
+- la rubrique Planète affiche ces méridiens « comme WinJUPOS », avec le méridien géométrique et la correction ; la
+  grille, les contours et la dérotation restent sur le centre géométrique (c'est lui qui est au centre de l'ellipse) ;
+- positions de Jupiter et Saturne par VSOP87D tronqué (`Core/Processing/Vsop87.cs` : Jupiter 232 termes, Saturne 299),
+  puis obliquité et précession de l'UAI 1976 vers l'équateur J2000. Séries recopiées depuis PyMeeus et vérifiées :
+  Jupiter le JD 2232395 à 0,25″ de VSOP87D complet (exemple de la bibliothèque Rust vsop87), Saturne le JD 2305445 à
+  0,36″ de ses éléments VSOP87 (même source), ce qui vérifie aussi la précession. La table 1 du JPL se trompait de
+  2000 à 2050 jusqu'à 0,18° (Jupiter, vers 2047) et 0,22° (Saturne, vers 2000) sur le méridien central. La Terre et
+  Mars gardent la table 1 (effet sur le méridien central de Jupiter : 0,001°).
+
+Version 1.8.0 (26/11/2026, jalon E3 : série de vidéos). Tests de la 1.7.2 passés (récurrence, pause, filtre changé
+pendant la pause, arrêts). Fenêtre Empilement, rubrique « Série de vidéos » :
+- « Ajouter des vidéos… » (choix multiple) ou « Dernière série » (vidéos de la dernière récurrence de l'Acquisition,
+  gardées dans le profil au fil de la série) ; liste rangée par nom, donc par heure ; ✕ retire une vidéo ;
+- « Empiler la série » : pour chaque vidéo, ouverture, analyse, empilement et enregistrement avec les réglages de la
+  fenêtre (couleur, lissage, part gardée, dérotation de la vidéo, format, normalisation, version retouchée), par le
+  même code que pour une vidéo seule : l'affichage suit la série. État de chaque vidéo (▶ en cours, ✓ faite, ✗ en
+  échec, – non faite) : images gardées, dérotation, durée, fichier écrit. Une vidéo en échec n'arrête pas les
+  suivantes ; « Annuler » arrête la série. Les boutons restent bloqués pendant la série ;
+- « Dérotation de la série… » : les images brutes enregistrées partent dans la fenêtre Dérotation (T4a), qui ajuste
+  leurs contours comme pour un ajout à la main (`DerotationViewModel.AddFilesAsync`). FITS conseillé (heure exacte) ;
+- onglet Acquisition : bouton « Empiler la dernière série », qui ouvre la fenêtre avec la série prête ;
+- Lune : chaque panneau d'une mosaïque s'empile en mode surface (détecté vidéo par vidéo), sans dérotation.
+
+Version 1.7.2 (26/11/2026). Tests de la 1.7.1 passés (satellites naturels, conseil de dérotation, en-tête FireCapture,
+Lune sans effet). Demande de Fred avant E3 : rubrique Enregistrement de l'acquisition, ligne « Récurrence » (1 au
+départ) pour enchaîner plusieurs vidéos :
+- nombre de vidéos (1 à 999), gardé dans le profil NINA ; il faut une durée limitée (secondes ou images), sinon une
+  seule vidéo (message sous la rubrique) ;
+- chaque vidéo a son nom (heure de début, ou milieu pour WinJUPOS), son compte rendu .txt et sa ligne au journal ; la
+  suivante démarre dès que la précédente est écrite (le tampon vidé : quelques dixièmes de seconde sans enregistrer) ;
+- « ● REC 2/5 » dans la ligne d'enregistrement, « Enregistrement 2 / 5 : … » dans l'état ; à la fin « Série de 5 vidéos
+  terminée » ;
+- ■ arrête la vidéo en cours (gardée) et la série ; entre deux vidéos, il empêche la suivante. Arrêt de l'aperçu,
+  caméra perdue, erreur d'écriture ou vidéo vide : la série s'arrête, avec la vidéo où elle en était ;
+- pause entre deux vidéos (0 s au départ, jusqu'à 1 h), sur la même ligne : décompte « PAUSE avant la vidéo 3/5 : 12 s »
+  dans la ligne d'enregistrement, ■ l'interrompt et arrête la série ; le filtre reste modifiable pendant la pause
+  (changement de filtre à la main : la vidéo suivante prend le nouveau nom) ;
+- pendant toute la série (entre deux vidéos aussi), Enregistrer, réglage automatique, choix du dossier, zone et
+  format restent bloqués ; l'enregistrement de 10 s de la Collimation n'est pas concerné.
+
+Version 1.7.1 (26/11/2026). Tests de la 1.7.0 passés sur la vidéo 2026-02-06-2001_4 (1 min 32 s, 7 286 images, 20 %) :
+dérotation de −0,46° à +0,46° vers 20:01:24 UT (heure du nom FireCapture), contour 180,1 px, axe +0,1°, 9,1 s pour
+1 457 images ; nom en « _derot », date relue dans Traitement ; AVI et Lune : note et empilement normal ; six vidéos
+dérotées puis dérotation T4a : bon résultat. Mesures sur les deux FITS (avec et sans dérotation) : détails au centre
++0,1 %, écart de 0,07 % de la luminosité, mais réparti comme le prévoit le flou de rotation (corrélation 0,47 au centre,
+0,26 vers le bord, rien hors du disque) : la dérotation est bien faite, simplement inutile ici. Le flou de rotation
+(±1,4 px au centre) se perd dans celui de la turbulence (bord flouté de 8 px) et sous le pouvoir séparateur (0,57″,
+4,5 px). Corrections :
+- dérotation conseillée quand la rotation déplace le centre du disque de plus que le pouvoir séparateur du tube (Dawes,
+  116″/D, Ø de la rubrique Planète) ; sinon « peu utile », avec la durée à partir de laquelle elle le devient (Jupiter,
+  203 mm : 2 min 23 s, indépendant de l'échantillonnage) ;
+- pixels estimés sur le petit côté de la boîte de la meilleure image, ramené à l'équateur (la boîte de 613 × 324 px
+  englobait le satellite : 5 px annoncés au lieu de 2,8), puis sur le contour exact après un empilement déroté ;
+- en-tête SER de FireCapture : il range ses réglages dans les champs texte (observateur « gamma=51 », instrument
+  « ASI=ZWO ASI224MCtemp=16.5 », télescope « fps=80.00gain=387exp=7.75 »). Caméra « ZWO ASI224MC » et une ligne
+  « Réglages FireCapture : gain 387 · pose 7,75 ms · 80 i/s demandées · gamma 51 · capteur 16,5 °C » ; le FITS
+  empilé porte INSTRUME = ZWO ASI224MC et plus de faux TELESCOP. Champs coupés au premier octet nul (SER Player y
+  laisse des octets quelconques) ;
+- remarque de Fred sur les six vidéos dérotées et traitées : le satellite est trop contrasté. Avec sa déconvolution
+  (turbulence 9 px, 45 itérations) et ses ondelettes (+500 %, +205 %, +30 %), le satellite de la vidéo 2001_4 passe de
+  0,13 à 0,88 du haut du disque et de 12,8 à 5,5 px de largeur à mi-hauteur. Finitions, curseur « Satellites » (100 %
+  au départ) : hors de la planète, l'image reprend sa version sans déconvolution ni renforcement
+  (`ProcessEngine.ApplySoft` : couleurs, réduction du bruit des ondelettes, bruit coloré, saturation), en fondu de 3 %
+  à 12 % du rayon au-delà de son bord. La planète est la plus grande tache au-dessus de 15 % (flou de 2 px), anneaux
+  de Saturne compris : ni contour ni date nécessaires ; si elle touche le bord de l'image (Lune), rien n'est fait.
+  Essai (portage Python) : satellite rendu à 0,13 et 12,9 px, comme l'empilement ; disque inchangé.
+
+Version 1.7.0 (26/11/2026, jalon T4b : dérotation des vidéos). Tests de la 1.6.1 passés (niveaux automatiques plus
+naturels, bord à 25 %). Une vidéo de plusieurs minutes peut être dérotée pendant l'empilement (fenêtre Empilement,
+rubrique Empilement, case « Dérotation de la vidéo » et choix de la planète, devinée d'après le nom) :
+- la fenêtre annonce la rotation pendant la vidéo et le déplacement au centre du disque (rayon pris sur la boîte de la
+  meilleure image) : « conseillée » à partir de 2 px. Vitesses : Jupiter II 870,270°/j, Saturne III 810,794°/j, Mars
+  350,892°/j ; à 180 px de rayon, Jupiter se déplace de 1,9 px par minute au centre ;
+- heure de chaque image prise dans le SER ; milieu = milieu des images gardées (comme le DATE-OBS) ; sans horodatage
+  (AVI), vidéo de surface (Lune) ou contour introuvable : empilement normal et une note dans l'état ;
+- contour ajusté sur un empilement rapide des 40 meilleures images (bandes pour l'axe de Jupiter, modèle du bord sauf
+  Saturne), dans le cadre de la référence ; axe ramené dans ]−90° ; 90°] ;
+- `VideoDerotation` : chaque pixel du disque (boîte de 1,05 rayon + 4 px) devient un point de l'ellipsoïde
+  (`PlanetView.InversePoint`) ; pour une image prise à ti, ce point tourne de δ = MC(milieu) − MC(ti) autour de l'axe
+  des pôles et se reprojette (`PlanetView.ProjectPoint`) : c'est là qu'on lit l'image, avant son décalage
+  d'alignement (`ImageMath.AccumulateMapped`, bicubique par pixel). Hors du disque, et en fondu sur μ < 0,1, simple
+  décalage (`AccumulateShiftedExcept`). Pas de correction d'assombrissement : la rotation de quelques degrés ne le
+  change pas ;
+- essai (portage Python du C#) sur une vidéo synthétique de 4 min tirée de la dérotation des six vidéos du 06/02 :
+  60 images de −120 à +120 s (±1,21°), décalages aléatoires de ±5 px, bruit ; contour retrouvé sur l'empilement rapide à
+  0,4 px près (180,1 px, axe 0,0°). Une image à ±120 s, dérotée, retrouve la référence à 0,00008 près (rms sur le
+  disque ; 0,0075 sans dérotation, 0,015 avec le signe inversé). Sur l'empilement : corrélation des détails fins
+  (DoG 0,7–2,5 px) avec la référence 0,938 sans dérotation, 0,946 avec ; les détails de plus de 2 px changent peu,
+  la référence (six empilements de turbulence moyenne) en ayant peu de plus fins.
+
+Version 1.6.1 (26/11/2026). Tests de la 1.6.0 passés (bord mesuré sur l'image traitée : flou 3,6 px, k 1,17 ; contraste
+local ; HDR à 32 px ; enregistrement). Remarque de Fred : avec « Niveaux automatiques », planète trop claire et moins
+naturelle que sa version Photoshop. Mesuré sur le disque : moyenne 0,61 contre 0,52, bord (0,9 rayon) 0,47 contre 0,27,
+0,7 % écrêtés contre 0 ; la version Photoshop garde les niveaux de l'image Pianeta d'avant les finitions. Deux causes :
+le bord à 50 % aplatit le disque (il retire la moitié de l'assombrissement naturel), et le blanc automatique tout en
+haut. Corrections : niveaux automatiques avec les 0,05 % les plus clairs à 94 % (plus rien d'écrêté), conseil de départ
+« bord 25 % ». Essai : bord 25 % et marge de 6 % donnent moyenne 0,56, bord 0,37, rien d'écrêté.
+
+Version 1.6.0 (26/11/2026, jalon T5 : finitions). Tests de la 1.5.1 passés (satellites nets, aide du zoom en bas).
+Rubrique « Finitions » du Traitement, entre le traitement (ApplyCore) et les niveaux ; tout se fait sur la luminance et
+l'écart est ajouté aux trois couleurs (un facteur par couleur amplifiait les franges colorées du bord) :
+- bord du disque : facteur D′(ρ)/D(ρ), où D est le profil du bord mesuré sur l'image traitée (μ^k flouté par σ, au rayon
+  du contour ; `LimbFit.EdgeShape`) et D′ le même avec un assombrissement réduit, μ^(k(1−s)) ; borné à 1–4, appliqué à la
+  lumière au-dessus du fond. Sur la dérotation traitée de Fred : σ 1,65 px, k 1,35 (7,8 px et 1,18 sur l'empilement
+  brut) : le bord était déjà net, c'est l'assombrissement qui le fondait dans le noir. Le contour est ajusté tout seul
+  s'il manque ; pas pour Saturne. Profil partagé avec la dérotation (`LimbFit.ProfileTable`) ;
+- compression HDR (comme HDRMultiscaleTransform) : luminance divisée par son résidu d'ondelettes au-delà de 2^n px, à la
+  puissance s (bornes 0,5–3), sauf près du bord (le fond noir y entre et faisait un anneau clair) ;
+- contraste local (comme LocalHistogramEqualization) : CLAHE par tuiles de 2 × rayon, 256 classes, limite de contraste,
+  correspondances interpolées entre centres de tuiles, fond et bord protégés, mélange à la force choisie ;
+- essai (portage Python du C#) sur la dérotation traitée par Fred, avec bord 50 %, contraste 40 % (64 px, 2,0) et HDR
+  30 % (32 px) : contraste des détails de 1 à 6 px sur le disque 0,023 → 0,035 ; sa version Photoshop : 0,029.
+
+Version 1.5.1 (26/11/2026). Tests de la 1.5.0 passés sur une vraie série : six vidéos complètes du 06/02/2026, de
+19:57:47 à 20:12:19 UT, empilées à 20 % en FITS. Heures des FITS = milieu des images gardées ; FireCapture écrit l'heure
+du milieu dans le nom, au dixième de minute (écarts de 0 à 6 s), sauf la vidéo 2012_8 coupée par Fred (fin noire) :
+−28 s, normal. L'export de SER Player qui a donné mauvaise.ser avait bien changé les heures. Contours de 180,3 à 180,8 px,
+axes de −0,2° à 0° (bandes) ; milieu 20:04:25 (MC II 110,6°), rotation de −4,0° à +4,8° ; cadre de 2005_6 ; recalages
+inférieurs à 1 px, corrélations de 0,993 à 0,997 ; bruit fin ×0,68 (les empilements de 1 100 à 1 500 images sont déjà
+très lisses au pixel près). Mêmes valeurs que le portage Python du C#. Remarques de Fred après traitement :
+- le satellite laisse une traînée (il a bougé pendant 15 min) : option « Satellites nets », cochée par défaut. Au-delà de
+  1,12 rayon (elliptique) du centre, seule l'image de référence compte, fondu depuis 1,03. Vérifié sur la série : le
+  satellite redevient celui de la référence ;
+- l'aide du zoom (« Molette : zoom… ») passe en bas à gauche dans les fenêtres Traitement et Dérotation : le nom de
+  l'image, en haut à droite, la chevauchait ;
+- le bord du disque paraît mou : mesuré sur la dérotation traitée, il n'est flou que de 1,9 px (7,8 px sur l'empilement
+  brut) ; c'est l'assombrissement vers le bord qui le fond dans le noir, plus l'anneau sombre des ondelettes. À traiter
+  au jalon T5 (finitions) : compensation de l'assombrissement par le profil mesuré, contraste local (comme
+  LocalHistogramEqualization), compression HDR (comme HDRMultiscaleTransform).
+
+Version 1.5.0 (26/11/2026, jalon T4a : dérotation d'images). Tests de la 1.4.1 passés (compilation, bord réel et axe
+des bandes sur les deux empilements, F/30,4 sur les deux soirées, Ø du tube à la saisie, dates en désaccord). Ajouts :
+- `Core/Processing/PlanetView.cs` : projection orthographique de l'ellipsoïde dans les deux sens. Le sens direct est
+  celui de la grille de T3 (`PlanetGrid` s'en sert désormais) ; le sens inverse coupe la ligne de visée avec
+  l'ellipsoïde (second degré), puis donne latitude planétographique, écart de longitude et cosinus d'émergence μ ;
+- `Core/Processing/Derotation.cs` : pour chaque pixel du disque à l'heure choisie, latitude et longitude, puis position
+  du même détail dans chaque image (son méridien central diffère), lue en bicubique (Catmull-Rom). Poids nul pour
+  μ < 0,15, plein au-delà de 0,6 ; luminosités égalisées sur le disque (μ > 0,5) ; hors du disque, images
+  superposées sur leurs contours, fondu jusqu'à μ = 0,35. Assombrissement du bord compensé par le profil mesuré par le
+  modèle du bord (μ^k flouté) : avec μ^k seul, un anneau sombre restait près du bord. Recalage fin : chaque image
+  dérotée seule est corrélée à la référence (détails de 1,5 à 6 px, μ > 0,6, ±4 px, sous-pixel par parabole),
+  deux passes ;
+- essais sur les vidéos de Fred du 24/02/2026, 20h45 (135 images, 20:45:02 à 20:45:14) et 21h21 (170 images),
+  empilées à 50 % : 35,1 min d'écart, 21,8° de rotation en système II. Cartes en longitude des deux empilements, une
+  fois la structure en bandes et l'assombrissement du bord retirés : leurs détails coïncident à 0,5° près, la rotation
+  calculée est la bonne. Moyenne dérotée à 21:03:10 : bruit fin ×0,68 à 0,75 selon la mesure, recalage fin de
+  (−2,5 à −3,5 ; +1,2) px pour l'image de 20h45 ; portage Python du C# conforme au prototype ;
+- fenêtre « Pianeta · Dérotation » (`Ui/DerotationWindow`, `Ui/DerotationViewModel`) et quatrième tuile du panneau :
+  liste des images (heure du FITS ou du nom, modifiable ; contour de T3 refait pour chacune), heure de la dérotation
+  (milieu de la série par défaut), nord en bas et miroir (communs avec le Traitement), enregistrement avec un nom à la
+  WinJUPOS (« 2026-02-24-2103_1-Jup_pianeta_derot2 », DATE-OBS en FITS), envoi au Traitement.
+
+Version 1.4.1 (26/11/2026). Tests de la 1.4.0 passés (compilation, éphémérides, contour, date FITS, Grande Tache
+rouge, options), avec une comparaison dans WinJUPOS 12.3.12 sur l'empilement de `mauvaise.ser` :
+- méridiens centraux à 20:01:00 : WinJUPOS I 151,3°, II 108,4°, III 5,9° ; Pianeta 151,5°, 108,6°, 6,1°. Même écart
+  de 0,2° sur les trois systèmes (orbites simplifiées du JPL), sans effet sur la dérotation. CLat de WinJUPOS +1,6° :
+  latitude planétographique, soit De = +1,42° planétocentrique ;
+- diamètre : contour automatique de WinJUPOS 358,3 px (0,1263″/px), Pianeta 1.4.0 336,8 px (0,134″/px, F/28,3).
+  Le rayon à mi-hauteur tombe à l'intérieur du vrai bord : Jupiter s'assombrit vers le bord, la turbulence l'étale ;
+- axe : contour +1,2°, bandes −0,8°, WinJUPOS 0,06°. L'aplatissement ne fait que 11 px : sur une image turbulente,
+  l'inclinaison de l'ellipse est mal tenue ;
+- date : `mauvaise.ser` (réécrit en RGB par SER Player, 100 images) porte 19:54:30 dans l'en-tête et dans les
+  horodatages, alors que la vidéo d'origine s'appelait `2026-02-06-2001_4-L-Jup.ser` (6 min 54 s plus tard) ;
+- le diamètre du tube n'était lu qu'en quittant la case, ce que ni Entrée ni un clic sur l'image ne font.
+Corrections :
+- `LimbFit.FitEdge` : profil moyen du bord (médiane par anneau elliptique de 0,5 px, de 0,7 à 1,4 fois le rayon à
+  mi-hauteur) ajusté par fond + I0·μ^k flouté par une gaussienne σ (Levenberg-Marquardt borné, trois départs qui
+  aboutissent au même minimum ; profil de vraisemblance du rayon net à ±1,5 px). Empilement de `mauvaise.ser` :
+  180,8 px au lieu de 168,3 (σ 10 px, k 1,22) ; WinJUPOS : 179,2 px. Vidéo de 21h21 : 172,8 au lieu de 161,0. Les
+  deux soirées donnent le même échantillonnage, 0,1252 et 0,1254″/px, soit une focale de 6 170 mm et F/30,4 avec la
+  Barlow TeleVue ×3 de Fred. Sur une image renforcée (retouche), le flou du bord change : 177,9 px ; il vaut mieux
+  ajuster le contour sur l'empilement brut. Pas de modèle pour Saturne (anneaux). Portage Python du C# identique ;
+- Jupiter : axe pris sur les bandes (tenseur de structure) dès que leur cohérence atteint 0,3 (0,68 et 0,81 sur les
+  deux empilements), centre et rayon réajustés à cet angle ; l'angle du seul contour reste affiché ;
+- date du fichier et date du nom comparées : au-delà d'une minute d'écart, alerte et bouton pour prendre l'autre ;
+- diamètre du tube lu à chaque frappe.
+
+Version 1.4.0 (25/11/2026, jalon T3 : éphémérides, contour et grille, base de la dérotation T4). Ajouts :
+- `Core/Processing/PlanetEphemeris.cs` : éléments képlériens du JPL (1800-2050), temps de lumière, ΔT de 69,2 s, pôle
+  et méridiens de l'UAI (Jupiter I, II, III ; Saturne III ; Mars). Vérifié sur les exemples 42.a et 43.a de Meeus (De,
+  Ds, P à 0,02° ; méridiens à 0,06° de sa méthode). Jupiter le 24/02/2026 à 21:21:11 UT : MC I 162,9°, II 342,2°,
+  III 244,5° ; De +1,43° ; P 7,78° ; 43,35″ × 40,54″ ;
+- `Core/Processing/LimbFit.cs` : bord trouvé le long de 360 rayons (dernier passage au-dessus de la moitié entre le
+  ciel et le disque), puis ellipse d'aplatissement connu ; centre, rayon et angle ajustés (balayage de 0,25°, rejet
+  des points aberrants, puis 0,05°). Sens des bandes par le tenseur de structure. Sur l'empilement de 21h21 (PNG) :
+  301 points, écart 1,06 px, axe à −8,0°, bandes à −7,5°, attendu −7,8° (angle P, caméra dans l'axe nord-sud) ;
+  rayon 161,0 px, soit 0,1346″/px, focale 5 745 mm, F/D 28,3 pour 203 mm. Portage Python du C# identique au
+  prototype. Le rayon dépend du seuil (168 px à 30 %, 153 px à 70 %) : curseurs de retouche du rayon et de l'angle ;
+- `Core/Processing/PlanetGrid.cs` : parallèles et méridiens tous les 15° (projection orthographique de l'ellipsoïde
+  vu sous De), équateur et méridien central en jaune ; nord en bas et image inversée en option. Les longitudes plus
+  grandes que le méridien central sont du côté de l'est céleste (à gauche, nord en haut) : la Grande Tache rouge de
+  `mauvaise.ser` (06/02/2026, 19:54:30 UT, MC II 104,6°) est à environ 22° à droite du méridien central, soit
+  L2 ≈ 82°, la longitude que donne JUPOS ;
+- date et planète tirées du nom : FireCapture « 2026-02-24-2121_1 » (dixièmes de minute), WinJUPOS « 2026-02-24-2121.1 »,
+  Pianeta « 2026-11-25_153339UT » ; la date d'un empilement de Pianeta (milieu de l'enregistrement) passe avant ;
+- fenêtre Traitement : rubrique « Planète : éphémérides, contour, grille ». La grille n'est que dessinée à l'écran.
+
+Version 1.3.1 (25/11/2026) : saturation de départ à 180 %. Tests de la 1.3.0 passés : compilation, déconvolution
+en 0,8 s, réglages. Chaîne complète sur la vidéo de 21h21 (Pianeta, puis Traitement avec déconvolution, réglages de
+Fred dans `pianeta3.tif`), comparée à AutoStakkert puis AstroSurface : détails de 2 à 4 px à ×1,84 contre ×1,64, pour
+le même bruit fin (×0,17 contre ×0,16). Pour Fred, la version Pianeta est nettement meilleure. Couleurs : balance
+automatique, puis saturation de 170 à 195 %. Le recalage automatique du bleu (+1,34 ; −0,44 px) retrouve la mesure
+faite à la main le premier jour (+1,32 ; −0,45 px).
+
+Version 1.3.0 (25/11/2026, jalon T2 : déconvolution). Avec les ondelettes seules, Pianeta 1.2.1 renforçait les détails
+de 2 à 4 px de ×1,34, contre ×1,64 pour AstroSurface, pour un bruit fin comparable. Ajouts :
+- `Core/Processing/Fft2D.cs` : FFT 2D radix 2 en flottants. Portage Python comparé à numpy : écart 1,7e-5 sur une
+  valeur de 130, aller-retour à 1e-6 ;
+- `Core/Processing/Deconvolution.cs` : tache de diffraction d'Airy avec obstruction (J1 de Numerical Recipes, écart
+  4e-9 avec scipy ; suréchantillonnage ×5), élargie par une gaussienne de turbulence, et Richardson-Lucy. Le calcul
+  porte sur la zone de l'objet (marge de 24 px, reflet de 48 px, FFT 512 × 512 pour Jupiter en 800 × 600). Portage
+  Python identique au prototype ;
+- chaîne : bruit retiré (seuils k, 2k/3, k/3, k/6), puis Richardson-Lucy sur la luminance, puis ondelettes. La
+  première étape (couleurs recalées, balance, déconvolution) est gardée en cache : les curseurs d'ondelettes ne la
+  refont pas ;
+- essais sur les empilements de Fred (Airy F/30 ⊗ gaussienne 8 px, 30 à 50 itérations, puis ondelettes légères) :
+  bord du disque plus net et détails de 2 à 4 px à ×1,6 ou ×1,7. Le TIFF d'AutoStakkert garde ses plaques de bruit
+  (points d'alignement), que la déconvolution renforce aussi ;
+- valeurs de départ : turbulence 6 px, 30 itérations, F/30, pixels de 3,75 µm, obstruction 34 %, bruit avant 3 σ ;
+  ondelettes conseillées ensuite : +0, +50, +100, +80, +30, +0 %, seuils 1,5 ; 1 ; 0,5.
+
+Version 1.2.1 (25/11/2026, après les tests de la 1.2.0, tous passés). Fred a comparé le même TIFF d'AutoStakkert
+traité dans AstroSurface et dans Pianeta :
+- les détails sont renforcés autant des deux côtés (×1,6 de 2 à 4 px, ×1,5 de 4 à 8 px) ;
+- AstroSurface lisse davantage les plus petites tailles (×0,7 contre ×1,0 de 1 à 2 px) ;
+- Pianeta montrait de petites taches et des couleurs pâles (neutre, saturation 2,4 fois plus faible).
+Corrections :
+- bruit mesuré couche par couche, sur l'objet, entre le bruit blanc et 4 fois celui-ci. Le bruit d'un empilement est
+  2,4 à 2,6 fois plus fort en couche 2 que ne le prévoit la couche 1 ; les seuils étaient trop bas et laissaient passer
+  les plaques de bruit ;
+- saturation de départ à 130 %. « Valeurs de départ » remet aussi la luminance seule, le bruit coloré et la saturation ;
+- « Comparer à une autre image… » : l'image est posée sur la traitée (centroïdes confondus, ce qui accepte la sortie
+  d'AutoStakkert en 1032 × 784), en troisième vue et au clic droit maintenu.
+
+Version 1.2.0 (25/11/2026, jalon T1 : traitement).
+
+**Étape E2 mise en attente.** Avant de l'écrire, j'ai testé en Python des points d'alignement locaux (145 points de
+48 px) et un choix des images zone par zone, sur `mauvaise.ser` (Jupiter le 06/02/2026, 100 images) et sur la vidéo
+de 21h21. Le gain est nul. Le bruit d'une image est 3 fois le contraste des détails (4,2 contre 1,5), et le décalage
+mesuré zone par zone se trompe de 2,4 px pour une déformation simulée de 1,2 px. Les bandes ne contraignent pas le
+décalage horizontal. AutoStakkert, avec 406 points, ne fait pas mieux que l'empilement global : il a autant de détails,
+mais deux fois plus de bruit fin. E2 reprendra sur une vidéo de la Lune, où le contraste est fort.
+
+**Fenêtre Traitement** (`Ui/ProcessWindow`, `Ui/ProcessViewModel`), avec les calculs dans `Core/Processing` :
+- lecture TIFF, PNG, JPEG et BMP par WPF (conversion en 16 bits), et FITS (BITPIX 8, 16, 32, −32 et −64, BZERO,
+  ROWORDER) ;
+- ondelettes à trous B3-spline à six couches. Pour chaque couche : seuillage doux à k écarts-types du bruit, puis
+  gain (1 + g). Le bruit est mesuré sur la première couche, sur l'objet seulement, car le fond noir écrêté donnait un
+  bruit cent fois trop faible ;
+- ondelettes sur la luminance seule (par défaut), écart ajouté aux trois couleurs ;
+- bruit coloré : écarts à la luminance floutés (1,5 px) ;
+- saturation, balance automatique sur l'objet, rouge et bleu recalés sur le vert (corrélation, sous-pixel) ;
+- niveaux (noir, blanc, gamma) séparés du calcul lourd, pour que les curseurs répondent tout de suite ; niveaux
+  automatiques (0,5 % et 99,95 %) ;
+- enregistrement TIFF, PNG, FITS 16 bits ou JPEG 8 bits ;
+- valeurs de départ réglées sur les empilements de Fred à F/30 : gains +0, +150, +300, +200, +50, +0 % ; seuils
+  3, 2, 1, 0,5, 0, 0 σ ; saturation 115 %.
+
+Accès : bouton « Traiter l'empilement » de la fenêtre Empilement (empilement brut, blanc à 90 %) et tuile « Traiter »
+du panneau. Les trois tuiles passent à la ligne si le panneau est étroit.
+
+Version 1.1.2 (25/11/2026) : mode surface reconnu aussi quand l'objet couvre plus de 85 % de l'image en largeur et en
+hauteur. Sur la vidéo de Copernic de Fred (AVI couleur 1280 × 960, 87 images), les mers grises restaient sous le seuil
+face aux reflets des remparts, et l'analyse annonçait « planète de 1278 × 951 px ». L'alignement était juste quand même.
+Tests de la 1.1.1 passés : boutons, temps de l'analyse et de l'empilement, Lune, paysage avec le dématriçage de Malvar.
+
+Version 1.1.1 (25/11/2026, après les tests de la 1.1.0, tous passés) :
+- décalage des images en bicubique (Catmull-Rom) au lieu du bilinéaire. Sur la vidéo de Jupiter de Fred, les détails
+  de 0,5 à 1 px gagnent environ 20 %, sans perte aux échelles de 2 à 8 px ;
+- dématriçage de Malvar, He et Cutler en mode surface. Sur une mire à bords francs, l'erreur passe de 34 à 23 (RMS).
+  Sur un disque planétaire doux, le bilinéaire reste meilleur (erreur 1,17 contre 1,62 et bruit 0,76 contre 0,96) :
+  on le garde pour les planètes ;
+- le message final donne le temps de l'analyse et celui de l'empilement ;
+- libellés et largeurs des boutons (« Dernière vidéo », « Analyser seulement », « Enregistrer »).
+Comparaison avec AutoStakkert 4.0.13 (25 %, 454 points d'alignement) sur la même vidéo, à niveaux et renforcement
+égaux : les détails des bandes sont comparables, et un peu plus contrastés chez Pianeta aux échelles de 2 à 8 px
+(208 contre 191, puis 590 contre 515). L'image d'AutoStakkert est nettement plus bruitée, avec du bruit coloré et des
+marques du quadrillage de ses points d'alignement.
+
+Version 1.1.0 (25/11/2026, jalon E1 : empilement rapide). Fenêtre Empilement à part (`Ui/StackWindow`,
+`Ui/StackViewModel`), ouverte par le bouton « Empiler » du panneau ou « Empiler la dernière vidéo » (rubrique
+Enregistrement). Calculs dans `Core/Stacking` :
+- lecture SER (mono, Bayer, RVB/BVR, 8 et 16 bits ; ordre des octets 16 bits deviné sur la régularité de l'image, le
+  drapeau « LittleEndian » étant lu à l'envers selon les logiciels ; fichier tronqué accepté) et AVI non compressé
+  (8 bits gris, 24/32 bits, segments AVIX ; matrice lue dans le compte rendu `.txt` de Pianeta) ;
+- qualité : énergie du gradient sur l'objet (cœur érodé du disque), après un flou de 3 px par défaut. Sans flou, le
+  bruit domine : sur la vidéo de Jupiter de Fred (24/02/2026, 170 images, gain 389), l'écart meilleure/moins bonne passe
+  de 1,06 (sans flou) à 1,7 (flou 3 px) ;
+- alignement global : centroïde puis corrélation normalisée sur la planète et sa marge (512 px au plus), en pyramide
+  (÷ 8, ± 96 px, puis ± 2 px à chaque niveau), sommet de parabole pour le sous-pixel. Mode « surface » (objet qui
+  déborde : Lune) : centre de l'image, sans centroïde. Référence : la meilleure image, puis la moyenne des 10 %
+  meilleures recalées dessus. Images écartées si la corrélation est sous 0,6 ;
+- empilement : dématriçage bilinéaire, décalage bilinéaire, moyenne ; mode « Monochrome (IR) » qui égalise les quatre
+  cases de la matrice ;
+- retouche de l'aperçu : équilibre des couleurs sur le disque, renforcement à quatre échelles (σ, 2σ, 4σ, 8σ ; gains
+  1 ; 4 ; 2,5 ; 0,6) ;
+- export 16 bits : TIFF et PNG par WPF, FITS écrit à la main (BZERO 32768, ROWORDER TOP-DOWN, plans R, V, B).
+Prototype numpy validé avant le C# : sur la vidéo de Fred, décalages trouvés à 0,24 px près du centroïde (corrélation
+médiane 0,998) ; version Bayer RGGB fabriquée à partir de la même vidéo : même empilement (rapport des moyennes 0,99) ;
+surface synthétique décalée de ± 40 px : décalages retrouvés à 0,05 px près (0,12 au pire).
+
 Version 1.0.1 (23/11/2026, ergonomie demandée par Fred) : bouton du panneau comme celui de Planitario (icône et libellé,
 « Lancer au démarrage ») ; rubriques repliables dans les onglets Acquisition et Collimation, comme les volets de FireCapture
 (état gardé dans le profil NINA ; « Collimation guidée » s'ouvre d'elle-même quand une collimation guidée ou l'assistant

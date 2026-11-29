@@ -1,0 +1,439 @@
+﻿<Window x:Class="Pianeta.Ui.StackWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Pianeta · Empilement" Width="1240" Height="840" MinWidth="900" MinHeight="560"
+        Background="#FF2F3A3D" Foreground="#FFE8E8E8"
+        WindowStartupLocation="CenterOwner">
+    <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVis" />
+        <Style TargetType="TextBlock">
+            <Setter Property="Foreground" Value="#FFE8E8E8" />
+        </Style>
+        <Style x:Key="Label" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="#FFB8C4C8" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Margin" Value="0,0,8,0" />
+        </Style>
+        <Style x:Key="Hint" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="#FF8A9A9E" />
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="Margin" Value="0,4,0,0" />
+        </Style>
+        <Style x:Key="HintAuto" TargetType="TextBlock" BasedOn="{StaticResource Hint}">
+            <Style.Triggers>
+                <Trigger Property="Text" Value="">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="Info" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="#FFE8E8E8" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="Margin" Value="0,6,0,0" />
+            <Style.Triggers>
+                <Trigger Property="Text" Value="">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+        <!-- Rubrique repliable, comme dans la fenêtre Pianeta (1.0.1) -->
+        <Style x:Key="Fold" TargetType="Expander">
+            <Setter Property="Margin" Value="0,6,0,0" />
+            <Setter Property="Foreground" Value="#FFE8E8E8" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Expander">
+                        <DockPanel>
+                            <ToggleButton DockPanel.Dock="Top" Focusable="False" Cursor="Hand"
+                                          Content="{TemplateBinding Header}"
+                                          IsChecked="{Binding IsExpanded, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}">
+                                <ToggleButton.Template>
+                                    <ControlTemplate TargetType="ToggleButton">
+                                        <Border x:Name="Bar" CornerRadius="4" BorderThickness="1" BorderBrush="#FF5A6B70" Padding="10,6">
+                                            <Border.Background>
+                                                <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                                    <GradientStop Color="#FF4A595E" Offset="0" />
+                                                    <GradientStop Color="#FF2C373A" Offset="1" />
+                                                </LinearGradientBrush>
+                                            </Border.Background>
+                                            <DockPanel>
+                                                <Path x:Name="Chevron" DockPanel.Dock="Right" Width="11" Height="11" Margin="8,0,0,0" Stretch="Uniform"
+                                                      VerticalAlignment="Center" Stroke="#FFE8E8E8" StrokeThickness="1.6"
+                                                      Data="M0,0 L5,4 L10,0 M0,5 L5,9 L10,5" />
+                                                <TextBlock x:Name="Title" Text="{Binding Content, RelativeSource={RelativeSource TemplatedParent}}" Foreground="#FFE8E8E8"
+                                                           FontWeight="SemiBold" FontSize="13" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                            </DockPanel>
+                                        </Border>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsChecked" Value="True">
+                                                <Setter TargetName="Chevron" Property="LayoutTransform">
+                                                    <Setter.Value>
+                                                        <RotateTransform Angle="180" />
+                                                    </Setter.Value>
+                                                </Setter>
+                                                <Setter TargetName="Title" Property="Foreground" Value="#FF8FCBF0" />
+                                                <Setter TargetName="Chevron" Property="Stroke" Value="#FF8FCBF0" />
+                                            </Trigger>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter TargetName="Bar" Property="BorderBrush" Value="#FF8FCBF0" />
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </ToggleButton.Template>
+                            </ToggleButton>
+                            <ContentPresenter x:Name="Body" Margin="2,6,2,8" Visibility="Collapsed" />
+                        </DockPanel>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsExpanded" Value="True">
+                                <Setter TargetName="Body" Property="Visibility" Value="Visible" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+
+    <Grid Margin="8">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="8" />
+            <ColumnDefinition Width="370" />
+        </Grid.ColumnDefinitions>
+
+        <!-- Gauche : image, courbe de qualité, barre d'état -->
+        <DockPanel Grid.Column="0">
+            <Border DockPanel.Dock="Bottom" Margin="0,8,0,0" Padding="10,6" Background="#FF263033" CornerRadius="4">
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" Content="Annuler" Command="{Binding CancelCommand}" Height="28" MinWidth="100" Margin="10,0,0,0"
+                            VerticalAlignment="Center" Visibility="{Binding IsBusy, Converter={StaticResource BoolToVis}}" />
+                    <ProgressBar DockPanel.Dock="Right" Width="180" Height="10" Minimum="0" Maximum="100" Value="{Binding ProgressValue, Mode=OneWay}"
+                                 VerticalAlignment="Center" Margin="10,0,0,0" Visibility="{Binding IsBusy, Converter={StaticResource BoolToVis}}" />
+                    <TextBlock Text="{Binding StatusText}" TextWrapping="Wrap" Foreground="#FFB8C4C8" VerticalAlignment="Center" />
+                </DockPanel>
+            </Border>
+
+            <Border DockPanel.Dock="Bottom" Height="178" Margin="0,8,0,0" Padding="10,6" Background="#FF263033" CornerRadius="4">
+                <DockPanel>
+                    <DockPanel DockPanel.Dock="Top">
+                        <TextBlock DockPanel.Dock="Right" FontSize="11" VerticalAlignment="Center">
+                            <Run Text="━ " Foreground="#FF9AA6AA" /><Run Text="dans l'ordre de la vidéo   " Foreground="#FF8A9A9E" />
+                            <Run Text="━ " Foreground="#FF7CD67C" /><Run Text="triée   " Foreground="#FF8A9A9E" />
+                            <Run Text="┃ " Foreground="#FFFFB347" /><Run Text="limite des images gardées" Foreground="#FF8A9A9E" />
+                        </TextBlock>
+                        <TextBlock Text="Qualité des images" Foreground="#FF8FCBF0" FontWeight="SemiBold" FontSize="13" VerticalAlignment="Center" />
+                    </DockPanel>
+                    <DockPanel DockPanel.Dock="Bottom" Margin="0,4,0,0">
+                        <TextBlock DockPanel.Dock="Left" Text="Image" Style="{StaticResource Label}" />
+                        <Slider Minimum="0" Maximum="{Binding FrameMax}" Value="{Binding FrameIndex}" VerticalAlignment="Center"
+                                IsSnapToTickEnabled="True" TickFrequency="1" SmallChange="1" LargeChange="10" IsEnabled="{Binding HasVideo}"
+                                ToolTip="Parcourir les images de la vidéo (flèches du clavier : image par image)" />
+                    </DockPanel>
+                    <Grid x:Name="GraphHost" Margin="0,6,0,0" Background="Transparent" ClipToBounds="True" Cursor="Hand"
+                          MouseLeftButtonDown="Graph_MouseDown" MouseMove="Graph_MouseMove" SizeChanged="Graph_SizeChanged"
+                          ToolTip="Clic : afficher cette image de la vidéo">
+                        <Canvas x:Name="GraphCanvas" IsHitTestVisible="False" />
+                        <TextBlock x:Name="GraphEmpty" Text="La courbe apparaît après l'analyse." HorizontalAlignment="Center" VerticalAlignment="Center"
+                                   Foreground="#FF8A9A9E" IsHitTestVisible="False" />
+                    </Grid>
+                </DockPanel>
+            </Border>
+
+            <Border DockPanel.Dock="Top" Margin="0,0,0,8" Padding="10,4" Background="#FF263033" CornerRadius="4">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="Afficher" Style="{StaticResource Label}" />
+                    <RadioButton GroupName="StackView" IsChecked="{Binding ShowFrames, Mode=TwoWay}" VerticalAlignment="Center" Margin="4,0,16,0">
+                        <TextBlock Text="la vidéo" Foreground="#FFE8E8E8" />
+                    </RadioButton>
+                    <RadioButton GroupName="StackView" IsChecked="{Binding ShowStack, Mode=TwoWay}" IsEnabled="{Binding HasStack}" VerticalAlignment="Center">
+                        <TextBlock Text="l'empilement" Foreground="#FFE8E8E8" />
+                    </RadioButton>
+                </StackPanel>
+            </Border>
+
+            <Border Background="Black" ClipToBounds="True">
+                <!-- Molette = zoom, glisser = déplacer, clic milieu = ajuster -->
+                <Grid x:Name="ImageHost" Background="Transparent" ClipToBounds="True"
+                      MouseWheel="ImageHost_MouseWheel"
+                      MouseLeftButtonDown="ImageHost_LeftDown" MouseLeftButtonUp="ImageHost_LeftUp"
+                      MouseMove="ImageHost_MouseMove" MouseDown="ImageHost_MouseDown"
+                      SizeChanged="ImageHost_SizeChanged">
+                    <Image x:Name="ViewImage" Source="{Binding Image}" Stretch="Uniform" RenderTransformOrigin="0,0">
+                        <Image.RenderTransform>
+                            <TransformGroup>
+                                <ScaleTransform x:Name="ZoomScale" ScaleX="1" ScaleY="1" />
+                                <TranslateTransform x:Name="ZoomShift" X="0" Y="0" />
+                            </TransformGroup>
+                        </Image.RenderTransform>
+                    </Image>
+                    <TextBlock x:Name="ZoomHint" Margin="6,4,0,0" HorizontalAlignment="Left" VerticalAlignment="Top"
+                               IsHitTestVisible="False" Opacity="0.75" FontSize="11"
+                               Text="Molette : zoom · glisser : déplacer · clic milieu : ajuster" />
+                    <TextBlock Text="{Binding ImageCaption}" Margin="0,4,8,0" HorizontalAlignment="Right" VerticalAlignment="Top"
+                               IsHitTestVisible="False" Opacity="0.85" FontSize="11" FontFamily="Consolas" />
+                    <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="16" Foreground="#FF8A9A9E" TextWrapping="Wrap"
+                               TextAlignment="Center" MaxWidth="440" IsHitTestVisible="False"
+                               Text="Ouvre une vidéo SER ou AVI pour l'empiler.">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding HasVideo}" Value="False">
+                                        <Setter Property="Visibility" Value="Visible" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                </Grid>
+            </Border>
+        </DockPanel>
+
+        <!-- Droite : réglages -->
+        <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel Margin="10,4,10,10">
+
+                <Button Content="Analyser et empiler" Command="{Binding StackCommand}" Height="36" FontWeight="SemiBold" Margin="0,4,0,2"
+                        ToolTip="Mesure la qualité, aligne les images si besoin, puis empile la part choisie des meilleures" />
+                <TextBlock Style="{StaticResource Hint}" Text="L'analyse n'est refaite que si la vidéo, la couleur ou le lissage changent : changer la part gardée ne demande qu'un nouvel empilement." />
+
+                <Expander Style="{StaticResource Fold}" Header="Vidéo" IsExpanded="{Binding Folds[StkVideo]}">
+                    <StackPanel>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="6" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Button Content="Ouvrir une vidéo…" Command="{Binding OpenCommand}" Height="30" ToolTip="SER ou AVI non compressé" />
+                            <Button Grid.Column="2" Content="Dernière vidéo" Command="{Binding OpenLastCommand}" Height="30"
+                                    ToolTip="{Binding LastVideoText}" />
+                        </Grid>
+                        <TextBlock Text="{Binding VideoName}" FontWeight="SemiBold" Margin="0,8,0,0" TextWrapping="Wrap" />
+                        <TextBlock Text="{Binding VideoInfo}" Style="{StaticResource HintAuto}" FontSize="12" />
+                    </StackPanel>
+                </Expander>
+
+                <!-- Jalon E3 : série de vidéos empilées à la suite -->
+                <Expander Style="{StaticResource Fold}" Header="Série de vidéos" IsExpanded="{Binding Folds[StkSeries]}">
+                    <StackPanel>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="6" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Button Content="Ajouter des vidéos…" Command="{Binding SeriesAddCommand}" Height="30"
+                                    ToolTip="Choisir plusieurs vidéos SER ou AVI (Ctrl ou Maj pour en prendre plusieurs) ; elles sont rangées dans l'ordre de leur nom" />
+                            <Button Grid.Column="2" Content="Dernière série" Command="{Binding SeriesLastCommand}" Height="30"
+                                    ToolTip="{Binding LastSeriesText}" />
+                        </Grid>
+                        <Border BorderBrush="#FF46555A" BorderThickness="1" Margin="0,8,0,0" Padding="4" MaxHeight="230">
+                            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                <ItemsControl ItemsSource="{Binding Series}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Grid Margin="0,2,0,4">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="16" />
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock x:Name="MarkText" Text="{Binding Mark}" VerticalAlignment="Top" Foreground="#FF8A9A9E" />
+                                                <StackPanel Grid.Column="1">
+                                                    <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Path}" />
+                                                    <TextBlock Text="{Binding Status}" FontSize="11" Foreground="#FF8A9A9E" TextWrapping="Wrap" />
+                                                </StackPanel>
+                                                <Button Grid.Column="2" Content="✕" Width="22" Height="22" Margin="4,0,0,0" VerticalAlignment="Top" Padding="0"
+                                                        Command="{Binding DataContext.SeriesRemoveCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                        CommandParameter="{Binding}" ToolTip="Retirer cette vidéo de la série" />
+                                            </Grid>
+                                            <DataTemplate.Triggers>
+                                                <DataTrigger Binding="{Binding State}" Value="Running">
+                                                    <Setter TargetName="MarkText" Property="Foreground" Value="#FFFFC857" />
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding State}" Value="Done">
+                                                    <Setter TargetName="MarkText" Property="Foreground" Value="#FF7FD08A" />
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding State}" Value="Failed">
+                                                    <Setter TargetName="MarkText" Property="Foreground" Value="#FFFF7A6B" />
+                                                </DataTrigger>
+                                            </DataTemplate.Triggers>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </ScrollViewer>
+                        </Border>
+                        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                            <Button Content="Empiler la série" Command="{Binding SeriesRunCommand}" Height="32" MinWidth="150" FontWeight="SemiBold" Margin="0,0,6,0"
+                                    ToolTip="Chaque vidéo est analysée, empilée et enregistrée à côté d'elle, avec les réglages des rubriques ci-dessous" />
+                            <Button Content="Vider" Command="{Binding SeriesClearCommand}" Height="32" MinWidth="70" />
+                        </StackPanel>
+                        <Button Content="Dérotation de la série…" Command="{Binding SeriesDerotCommand}" Height="30" MinWidth="200" HorizontalAlignment="Left" Margin="0,6,0,0"
+                                ToolTip="Ouvre la fenêtre Dérotation avec les empilements de la série (même planète, même soirée)" />
+                        <TextBlock Text="{Binding SeriesText}" Style="{StaticResource Info}" />
+                        <TextBlock Style="{StaticResource Hint}"
+                                   Text="Chaque vidéo est empilée avec les réglages des rubriques Couleur, Analyse et Empilement (part gardée, dérotation de la vidéo), puis enregistrée à côté d'elle selon la rubrique Enregistrer. Une vidéo en échec n'arrête pas les suivantes ; « Annuler » arrête la série. Pour la dérotation de la série, le FITS est conseillé : il garde l'heure exacte. Lune : chaque panneau d'une mosaïque est empilé en mode surface." />
+                    </StackPanel>
+                </Expander>
+
+                <Expander Style="{StaticResource Fold}" Header="Couleur" IsExpanded="{Binding Folds[StkColor]}">
+                    <StackPanel>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="90" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Style="{StaticResource Label}" Text="Matrice" />
+                            <ComboBox Grid.Column="1" ItemsSource="{Binding ColorChoices}" SelectedItem="{Binding SelectedColor}" IsEnabled="{Binding ColorEditable}"
+                                      ToolTip="Automatique : la matrice écrite dans le fichier SER (ou dans le compte rendu .txt d'un AVI de Pianeta)" />
+                        </Grid>
+                        <TextBlock Text="{Binding ColorHint}" Style="{StaticResource HintAuto}" />
+                    </StackPanel>
+                </Expander>
+
+                <Expander Style="{StaticResource Fold}" Header="Analyse" IsExpanded="{Binding Folds[StkAnalyse]}">
+                    <StackPanel>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="90" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="56" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Style="{StaticResource Label}" Text="Lissage" />
+                            <Slider Grid.Column="1" VerticalAlignment="Center" Minimum="1" Maximum="6" Value="{Binding NoiseSigma}"
+                                    IsSnapToTickEnabled="True" TickFrequency="0.5" SmallChange="0.5" LargeChange="1"
+                                    ToolTip="Flou appliqué avant de mesurer la netteté, pour que le bruit ne compte pas" />
+                            <TextBlock Grid.Column="2" Text="{Binding NoiseText}" VerticalAlignment="Center" TextAlignment="Right" />
+                        </Grid>
+                        <TextBlock Style="{StaticResource Hint}"
+                                   Text="Sans lissage, le bruit fait paraître toutes les images aussi nettes. Départ : 3 px ; plus pour une vidéo très bruitée (gain fort), moins pour une vidéo propre." />
+                        <Button Content="Analyser seulement" Command="{Binding AnalyzeCommand}" HorizontalAlignment="Left" Height="30" MinWidth="170" Margin="0,8,0,0"
+                                ToolTip="Mesurer et aligner sans empiler : la courbe de qualité aide à choisir la part à garder" />
+                        <TextBlock Text="{Binding AnalysisText}" Style="{StaticResource Info}" />
+                    </StackPanel>
+                </Expander>
+
+                <Expander Style="{StaticResource Fold}" Header="Empilement" IsExpanded="{Binding Folds[StkStack]}">
+                    <StackPanel>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="90" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="56" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Style="{StaticResource Label}" Text="Gardées" />
+                            <Slider Grid.Column="1" VerticalAlignment="Center" Minimum="1" Maximum="100" Value="{Binding KeepPercent}"
+                                    IsSnapToTickEnabled="True" TickFrequency="1" SmallChange="1" LargeChange="5"
+                                    ToolTip="Part des meilleures images à empiler" />
+                            <TextBlock Grid.Column="2" Text="{Binding KeepPercent, StringFormat={}{0:0} %}" VerticalAlignment="Center" TextAlignment="Right" />
+                        </Grid>
+                        <TextBlock Text="{Binding KeepText}" Style="{StaticResource Info}" />
+                        <TextBlock Style="{StaticResource Hint}"
+                                   Text="Moins d'images : plus net mais plus bruité ; plus d'images : plus lisse. Départ : 25 %, davantage par bonne turbulence." />
+                        <!-- Jalon T4b : dérotation de la vidéo pendant l'empilement -->
+                        <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                            <CheckBox IsChecked="{Binding Derotate}" VerticalAlignment="Center" />
+                            <TextBlock Text="Dérotation de la vidéo" Margin="8,0,8,0" VerticalAlignment="Center"
+                                       ToolTip="Chaque image est ramenée à l'heure du milieu de l'empilement : une vidéo de plusieurs minutes s'empile sans le flou de la rotation" />
+                            <ComboBox ItemsSource="{Binding DerotPlanetChoices}" SelectedItem="{Binding DerotPlanet}" MinWidth="110" IsEnabled="{Binding Derotate}" />
+                        </StackPanel>
+                        <TextBlock Text="{Binding DerotInfo}" Style="{StaticResource Info}" />
+                        <TextBlock Style="{StaticResource Hint}"
+                                   Text="La dérotation se sert de l'heure de chaque image (SER) et du contour du disque, ajusté sur les meilleures images. Nord en bas et image inversée : mêmes réglages que dans la fenêtre Traitement." />
+                        <!-- Jalon E2 (1.11.0) : alignement local ; 1.11.5 : coché par défaut, plus « essai » -->
+                        <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                            <CheckBox IsChecked="{Binding UseLocalAlign}" VerticalAlignment="Center" />
+                            <TextBlock Text="Alignement local" Margin="8,0,0,0" VerticalAlignment="Center"
+                                       ToolTip="Chaque image est recalée zone par zone sur une référence faite des meilleures images : corrige les déformations dues à la turbulence" />
+                        </StackPanel>
+                        <Grid Margin="0,4,0,0" IsEnabled="{Binding UseLocalAlign}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="90" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="56" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Style="{StaticResource Label}" Text="Zones" />
+                            <Slider Grid.Column="1" VerticalAlignment="Center" Minimum="32" Maximum="128" Value="{Binding LocalBox}"
+                                    IsSnapToTickEnabled="True" TickFrequency="8" SmallChange="8" LargeChange="16"
+                                    ToolTip="Côté des zones recalées une à une ; deux zones voisines se recouvrent de moitié" />
+                            <TextBlock Grid.Column="2" Text="{Binding LocalBox, StringFormat={}{0:0} px}" VerticalAlignment="Center" TextAlignment="Right" />
+                        </Grid>
+                        <TextBlock Text="{Binding LocalInfo}" Style="{StaticResource Info}" />
+                        <TextBlock Style="{StaticResource Hint}"
+                                   Text="Essais de Fred : Jupiter (2 206 images), +10 % sur les détails de 0,7 à 2 px et +6 % de 2 à 4 px ; Lune, +10 à +15 % ; bruit inchangé. L'empilement est 2 à 3 fois plus long sur une planète (seuls le disque et ses abords sont recalés zone par zone), un peu plus sur la Lune. Zones plus petites : un peu plus de détail, mais plus de bruit sur une vidéo courte ; plus grandes : l'inverse. Se combine avec la dérotation. Fichier enregistré avec « _local » dans le nom." />
+                        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                            <CheckBox IsChecked="{Binding Normalize}" VerticalAlignment="Center" />
+                            <TextBlock Text="Normaliser l'enregistrement (blanc à 90 %)" Margin="8,0,0,0" VerticalAlignment="Center"
+                                       ToolTip="Le blanc de l'image passe à 90 % de la pleine échelle 16 bits : de la marge pour le traitement" />
+                        </StackPanel>
+                    </StackPanel>
+                </Expander>
+
+                <Expander Style="{StaticResource Fold}" Header="Retouche de l'aperçu" IsExpanded="{Binding Folds[StkRetouch]}">
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <CheckBox IsChecked="{Binding RetouchOn}" VerticalAlignment="Center" />
+                            <TextBlock Text="Retoucher l'empilement affiché" Margin="8,0,0,0" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+                            <CheckBox IsChecked="{Binding Balance}" VerticalAlignment="Center" />
+                            <TextBlock Text="Équilibrer les couleurs" Margin="8,0,0,0" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <Grid Margin="0,8,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="90" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="56" />
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <TextBlock Style="{StaticResource Label}" Text="Renforcement" />
+                            <Slider Grid.Column="1" VerticalAlignment="Center" Minimum="0" Maximum="300" Value="{Binding Strength}"
+                                    IsSnapToTickEnabled="True" TickFrequency="5" SmallChange="5" LargeChange="25" />
+                            <TextBlock Grid.Column="2" Text="{Binding StrengthText}" VerticalAlignment="Center" TextAlignment="Right" />
+                            <TextBlock Grid.Row="1" Style="{StaticResource Label}" Text="Échelle" Margin="0,8,8,0" />
+                            <Slider Grid.Row="1" Grid.Column="1" Margin="0,8,0,0" VerticalAlignment="Center" Minimum="0.5" Maximum="4" Value="{Binding Scale}"
+                                    IsSnapToTickEnabled="True" TickFrequency="0.25" SmallChange="0.25" LargeChange="0.5"
+                                    ToolTip="Taille des plus fins détails renforcés" />
+                            <TextBlock Grid.Row="1" Grid.Column="2" Margin="0,8,0,0" Text="{Binding ScaleText}" VerticalAlignment="Center" TextAlignment="Right" />
+                        </Grid>
+                        <TextBlock Style="{StaticResource Hint}"
+                                   Text="Retouche rapide pour juger l'empilement : renforcement à quatre échelles et couleurs équilibrées sur le disque. Échelle : environ 1,5 px à F/30, 0,75 px à F/15. Le module Traitement apportera ondelettes et déconvolution." />
+                    </StackPanel>
+                </Expander>
+
+                <Expander Style="{StaticResource Fold}" Header="Enregistrer" IsExpanded="{Binding Folds[StkSave]}">
+                    <StackPanel>
+                        <Button Content="Traiter l'empilement…" Command="{Binding ProcessCommand}" Height="32" MinWidth="200" HorizontalAlignment="Left" Margin="0,0,0,10"
+                                ToolTip="Ouvre la fenêtre Traitement avec l'empilement brut : ondelettes, bruit, couleurs, niveaux" />
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="90" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Style="{StaticResource Label}" Text="Format" />
+                            <ComboBox Grid.Column="1" ItemsSource="{Binding FormatChoices}" SelectedItem="{Binding SelectedFormat}"
+                                      ToolTip="TIFF ou PNG pour WinJUPOS, AstroSurface, RegiStax ; FITS pour Siril et PixInsight" />
+                        </Grid>
+                        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                            <CheckBox IsChecked="{Binding SaveRetouched}" VerticalAlignment="Center" />
+                            <TextBlock Text="Enregistrer aussi la version retouchée" Margin="8,0,0,0" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                            <Button Content="Enregistrer" Command="{Binding SaveCommand}" Height="30" MinWidth="130" Margin="0,0,6,0" />
+                            <Button Content="Ouvrir le dossier" Command="{Binding OpenFolderCommand}" Height="30" MinWidth="160" />
+                        </StackPanel>
+                        <TextBlock Text="{Binding SavedText}" Style="{StaticResource Info}" />
+                        <TextBlock Style="{StaticResource Hint}"
+                                   Text="Les images vont à côté de la vidéo : nom de la vidéo suivi de « _pianeta_P25 » (25 = part des images gardées) et de « _retouche » pour la version retouchée." />
+                    </StackPanel>
+                </Expander>
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</Window>

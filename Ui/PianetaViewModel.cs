@@ -94,6 +94,8 @@ namespace Pianeta.Ui {
             selectedNameStyle = PianetaSettings.WinJuposNames ? NameWinJupos : NameStandard;
             selectedLimitMode = LimitModes.Contains(PianetaSettings.LimitMode) ? PianetaSettings.LimitMode : LimitSeconds;
             limitValue = PianetaSettings.LimitValue > 0 ? PianetaSettings.LimitValue : 60;
+            repeatCount = (int)Math.Max(1, Math.Min(MaxRepeat, Math.Round(PianetaSettings.RecordRepeat)));
+            repeatPause = Math.Max(0, Math.Min(MaxRepeatPause, PianetaSettings.RecordRepeatPause));
             recordFolder = PianetaSettings.RecordFolder;
             selectedFileFormat = PianetaSettings.FileFormat == "AVI" ? FormatAvi : FormatSer;
             cameraGamma = PianetaSettings.CameraGamma;
@@ -109,13 +111,20 @@ namespace Pianeta.Ui {
             CenterRoiCommand = new PianetaCommand(_ => { PianetaSettings.RoiCenterX = -1; PianetaSettings.RoiCenterY = -1; ApplySettings(); StatusText = "Zone recentrée au milieu du capteur."; });
             SetExposureCommand = new PianetaCommand(p => { if (TryParse(p as string, out double v)) ExposureMs = v; });
             CopyReportCommand = new PianetaCommand(_ => CopyReport());
-            RecordCommand = new PianetaCommand(_ => StartRecording(), _ => IsRunning && !IsRecording && autoCts == null);
-            AutoCommand = new PianetaCommand(async _ => await AutoAsync(), _ => autoCts != null || (IsRunning && !IsRecording));
+            RecordCommand = new PianetaCommand(_ => StartSeries(), _ => IsRunning && !IsRecording && !SeriesRunning && autoCts == null);
+            AutoCommand = new PianetaCommand(async _ => await AutoAsync(), _ => autoCts != null || (IsRunning && !IsRecording && !SeriesRunning));
             LinearGammaCommand = new PianetaCommand(_ => CameraGamma = cameraGammaDefault);
             PauseCommand = new PianetaCommand(_ => TogglePause(), _ => IsRecording);
-            StopRecordCommand = new PianetaCommand(async _ => await StopRecordingAsync(), _ => IsRecording);
-            ChooseFolderCommand = new PianetaCommand(_ => ChooseFolder(), _ => !IsRecording);
+            StopRecordCommand = new PianetaCommand(async _ => await StopSeriesAsync(), _ => IsRecording || SeriesRunning);
+            ChooseFolderCommand = new PianetaCommand(_ => ChooseFolder(), _ => !IsRecording && !SeriesRunning);
             OpenFolderCommand = new PianetaCommand(_ => OpenFolder());
+            // Jalon E1 : fenêtre Empilement
+            StackLastCommand = new PianetaCommand(_ => StackLauncher.Open(PianetaSettings.LastVideo),
+                                                  _ => !IsRecording && !string.IsNullOrEmpty(PianetaSettings.LastVideo));
+            OpenStackCommand = new PianetaCommand(_ => StackLauncher.Open());
+            // jalon E3 : la dernière série (récurrence) dans la fenêtre Empilement
+            StackSeriesCommand = new PianetaCommand(_ => StackLauncher.OpenSeries(LastSeriesPaths()),
+                                                    _ => !IsRecording && !SeriesRunning && LastSeriesPaths().Length > 1);
             InitAids();
             InitCollimation();
             InitGuide();
@@ -808,6 +817,14 @@ namespace Pianeta.Ui {
         public ICommand StopRecordCommand { get; }
         public ICommand ChooseFolderCommand { get; }
         public ICommand OpenFolderCommand { get; }
+        /// <summary>Jalon E1 : ouvre la fenêtre Empilement avec la dernière vidéo enregistrée.</summary>
+        public ICommand StackLastCommand { get; }
+        public ICommand OpenStackCommand { get; }
+        /// <summary>Jalon E3 : ouvre la fenêtre Empilement avec les vidéos de la dernière série.</summary>
+        public ICommand StackSeriesCommand { get; }
+
+        private static string[] LastSeriesPaths() =>
+            (PianetaSettings.LastSeries ?? "").Split(new[] { '|' }, StringSplitOptions.RemoveEmptyEntries);
 
         public IReadOnlyList<string> ObjectChoices { get; } = new[] { "Lune", "Mercure", "Vénus", "Mars", "Jupiter", "Saturne", "Uranus", "Neptune", "Étoile" };
 
@@ -883,6 +900,7 @@ namespace Pianeta.Ui {
                 if (value == null || !SetField(ref selectedLimitMode, value)) return;
                 PianetaSettings.LimitMode = value;
                 RaisePropertyChanged(nameof(HasLimit));
+                RaisePropertyChanged(nameof(RepeatHint));
             }
         }
 
@@ -894,7 +912,117 @@ namespace Pianeta.Ui {
             set {
                 if (TryParse(value, out double v)) { limitValue = v; PianetaSettings.LimitValue = v; }
                 RaisePropertyChanged();
+                RaisePropertyChanged(nameof(RepeatHint));
             }
+        }
+
+        // ---- 1.7.2 : récurrence (plusieurs vidéos à la suite) ----
+
+        private const int MaxRepeat = 999;
+        private int repeatCount = 1;
+        /// <summary>Nombre de vidéos enregistrées à la suite par le bouton Enregistrer (1 au départ).</summary>
+        public string RepeatText {
+            get => repeatCount.ToString(Fr);
+            set {
+                if (TryParse(value, out double v)) {
+                    repeatCount = (int)Math.Max(1, Math.Min(MaxRepeat, Math.Round(v)));
+                    PianetaSettings.RecordRepeat = repeatCount;
+                }
+                RaisePropertyChanged();
+                RaisePropertyChanged(nameof(RepeatHint));
+            }
+        }
+
+        private const double MaxRepeatPause = 3600;
+        private double repeatPause;
+        /// <summary>Pause entre deux vidéos de la série (secondes).</summary>
+        public string RepeatPauseText {
+            get => repeatPause.ToString("0.#", Fr);
+            set {
+                if (TryParse(value, out double v)) {
+                    repeatPause = Math.Max(0, Math.Min(MaxRepeatPause, v));
+                    PianetaSettings.RecordRepeatPause = repeatPause;
+                }
+                RaisePropertyChanged();
+                RaisePropertyChanged(nameof(RepeatHint));
+            }
+        }
+
+        public string RepeatHint {
+            get {
+                if (repeatCount <= 1) return "";
+                if (!HasLimit) return "Récurrence : il faut une durée limitée (secondes ou images) ; en durée illimitée, une seule vidéo est enregistrée.";
+                string each = selectedLimitMode == LimitFrames ? string.Format(Fr, "{0:N0} images", Math.Round(limitValue)) : string.Format(Fr, "{0:0.#} s", limitValue);
+                string gap = repeatPause > 0 ? string.Format(Fr, ", avec {0:0.#} s de pause entre deux (le filtre peut y être changé)", repeatPause) : " à la suite";
+                return string.Format(Fr, "{0} vidéos de {1}{2}, chacune avec son nom et son compte rendu ; ■ arrête la série (la vidéo en cours est gardée).",
+                                     repeatCount, each, gap);
+            }
+        }
+
+        private int seriesIndex, seriesTotal;
+        private double seriesPause;
+        private readonly List<string> seriesPaths = new List<string>();
+        private CancellationTokenSource seriesWait;
+        private bool seriesRunning;
+        /// <summary>Série de vidéos en cours (entre deux vidéos aussi).</summary>
+        public bool SeriesRunning {
+            get => seriesRunning;
+            private set {
+                if (!SetField(ref seriesRunning, value)) return;
+                RaisePropertyChanged(nameof(NotRecording));
+                CommandManager.InvalidateRequerySuggested();
+            }
+        }
+
+        private void StartSeries() {
+            seriesTotal = HasLimit ? repeatCount : 1;
+            seriesIndex = 1;
+            seriesPause = repeatPause;
+            seriesPaths.Clear();
+            SeriesRunning = seriesTotal > 1;
+            StartRecording();
+            if (!IsRecording) EndSeries();
+        }
+
+        private void EndSeries() {
+            SeriesRunning = false;
+            seriesIndex = seriesTotal = 0;
+            try { seriesWait?.Cancel(); } catch (ObjectDisposedException) { }
+        }
+
+        /// <summary>Pause entre deux vidéos, décomptée dans la ligne d'enregistrement ; faux si la série a été arrêtée.</summary>
+        private async Task<bool> SeriesPauseAsync() {
+            var cts = new CancellationTokenSource();
+            seriesWait = cts;
+            try {
+                var end = DateTime.UtcNow.AddSeconds(seriesPause);
+                while (true) {
+                    if (!SeriesRunning || !IsRunning || engine == null) return false;
+                    double left = (end - DateTime.UtcNow).TotalSeconds;
+                    if (left <= 0) return true;
+                    RecordText = string.Format(Fr, "PAUSE avant la vidéo {0}/{1} : {2:0} s", seriesIndex + 1, seriesTotal, Math.Ceiling(left));
+                    await Task.Delay(TimeSpan.FromSeconds(Math.Min(0.5, left)), cts.Token);
+                }
+            } catch (OperationCanceledException) {
+                return false;
+            } finally {
+                if (ReferenceEquals(seriesWait, cts)) seriesWait = null;
+                cts.Dispose();
+                RecordText = "";
+            }
+        }
+
+        /// <summary>Bouton ■ : arrête la vidéo en cours (gardée) et les suivantes.</summary>
+        private async Task StopSeriesAsync() {
+            if (recorder == null) {
+                // entre deux vidéos : la suivante ne démarrera pas
+                if (SeriesRunning) {
+                    StatusText = string.Format(Fr, "Série arrêtée après la vidéo {0} / {1}.", seriesIndex, seriesTotal);
+                    EndSeries();
+                }
+                return;
+            }
+            await StopRecordingAsync();
         }
 
         private string recordFolder = "";
@@ -915,12 +1043,16 @@ namespace Pianeta.Ui {
             private set {
                 if (!SetField(ref isRecording, value)) return;
                 RaisePropertyChanged(nameof(NotRecording));
+                RaisePropertyChanged(nameof(FilterEditable));
                 CommandManager.InvalidateRequerySuggested();
             }
         }
 
         /// <summary>Réglages qui changent la taille ou le format des images : bloqués pendant un enregistrement.</summary>
-        public bool NotRecording => !isRecording;
+        public bool NotRecording => !isRecording && !seriesRunning;
+
+        /// <summary>1.7.2 : le filtre se change aussi pendant la pause d'une série (changement de filtre à la main).</summary>
+        public bool FilterEditable => !isRecording;
 
         private bool isPaused;
         public bool IsPaused { get => isPaused; private set { if (SetField(ref isPaused, value)) RaisePropertyChanged(nameof(PauseText)); } }
@@ -1018,7 +1150,9 @@ namespace Pianeta.Ui {
                 IsRecording = true;
                 IsPaused = false;
                 RecordNotice = "";
-                StatusText = $"Enregistrement : {Path.GetFileName(path)}";
+                StatusText = seriesRunning
+                    ? string.Format(Fr, "Enregistrement {0} / {1} : {2}", seriesIndex, seriesTotal, Path.GetFileName(path))
+                    : $"Enregistrement : {Path.GetFileName(path)}";
             } catch (Exception ex) {
                 Logger.Error(ex);
                 StatusText = $"Enregistrement impossible : {ex.Message}";
@@ -1033,11 +1167,16 @@ namespace Pianeta.Ui {
             IsPaused = rec.Paused;
         }
 
-        /// <summary>Fin d'enregistrement : vide le tampon, complète le fichier SER, renomme (WinJUPOS) et écrit le compte rendu .txt.</summary>
-        public async Task StopRecordingAsync() {
+        /// <summary>
+        /// Fin d'enregistrement : vide le tampon, complète le fichier SER, renomme (WinJUPOS) et écrit le compte rendu .txt.
+        /// 1.7.2 : <paramref name="next"/> (fin de durée atteinte) : la vidéo suivante de la série démarre ; sinon (■, arrêt de
+        /// l'aperçu, erreur), la série s'arrête là.
+        /// </summary>
+        public async Task StopRecordingAsync(bool next = false) {
             var rec = recorder;
             if (rec == null) return;
             recorder = null;
+            bool inSeries = SeriesRunning;
             var e = engine;
             if (e != null && ReferenceEquals(e.Recorder, rec)) e.Recorder = null;
             long droppedNow = Math.Max(0, e?.GetStats().Dropped ?? 0);
@@ -1052,6 +1191,7 @@ namespace Pianeta.Ui {
                     try { File.Delete(path); } catch (Exception) { }
                     StatusText = "Aucune image enregistrée.";
                     RecordText = "";
+                    EndSeries();
                     return;
                 }
                 if (selectedNameStyle == NameWinJupos && s.FirstUtc.Ticks > 0) {
@@ -1062,14 +1202,50 @@ namespace Pianeta.Ui {
                 }
                 var (fpsAvg, seconds) = WriteReport(Path.ChangeExtension(path, ".txt"), path, s, droppedNow - droppedAtStart, rec.WriteError);
                 JournalVideo(path, s, fpsAvg, seconds, droppedNow - droppedAtStart, recordSettings);   // jalon 10a
+                PianetaSettings.LastVideo = path;   // jalon E1 : « Empiler la dernière vidéo »
+                if (inSeries) {   // jalon E3 : « Empiler la dernière série »
+                    seriesPaths.Add(path);
+                    PianetaSettings.LastSeries = string.Join("|", seriesPaths);
+                }
                 string size = FormatBytes(s.Bytes);
                 StatusText = rec.WriteError != null
                     ? $"Enregistrement interrompu ({rec.WriteError.Message}) : {Path.GetFileName(path)}, {s.Written:N0} images."
                     : string.Format(Fr, "Enregistré : {0} · {1:N0} images · {2} · {3:0.0} s", Path.GetFileName(path), s.Written, size, s.ActiveSeconds);
                 RecordText = "";
+                // 1.7.2 : série (■ a pu l'arrêter pendant l'écriture : SeriesRunning est alors faux)
+                if (SeriesRunning) {
+                    if (next && rec.WriteError == null && seriesIndex < seriesTotal && IsRunning && engine != null) {
+                        string saved = StatusText;
+                        if (seriesPause > 0) {
+                            StatusText = string.Format(Fr, "{0} Pause de {1:0.#} s avant la vidéo {2} / {3}.", saved, seriesPause, seriesIndex + 1, seriesTotal);
+                            bool go = await SeriesPauseAsync();
+                            if (!go) {
+                                // ■ pendant la pause : EndSeries est déjà fait et l'état le dit ; sinon, aperçu arrêté
+                                if (SeriesRunning) {
+                                    StatusText = string.Format(Fr, "{0} Série arrêtée pendant la pause, après la vidéo {1} / {2}.", saved, seriesIndex, seriesTotal);
+                                    EndSeries();
+                                }
+                                return;
+                            }
+                        }
+                        seriesIndex++;
+                        StartRecording();
+                        if (!IsRecording) {
+                            string why = StatusText;
+                            StatusText = string.Format(Fr, "{0} Série interrompue avant la vidéo {1} / {2} : {3}", saved, seriesIndex, seriesTotal, why);
+                            EndSeries();
+                        }
+                    } else {
+                        StatusText += seriesIndex >= seriesTotal && next
+                            ? string.Format(Fr, " Série de {0} vidéos terminée.", seriesTotal)
+                            : string.Format(Fr, " Série arrêtée après la vidéo {0} / {1}.", seriesIndex, seriesTotal);
+                        EndSeries();
+                    }
+                }
             } catch (Exception ex) {
                 Logger.Error(ex);
                 StatusText = $"Fin d'enregistrement : {ex.Message}";
+                EndSeries();
             }
         }
 
@@ -1078,10 +1254,11 @@ namespace Pianeta.Ui {
             if (rec == null) return;
             var s = rec.GetStats();
             var t = TimeSpan.FromSeconds(s.Seconds);
+            string tag = (s.Paused ? "❚❚ PAUSE" : "● REC") + (seriesRunning ? string.Format(Fr, " {0}/{1}", seriesIndex, seriesTotal) : "");
             RecordText = string.Format(Fr, "{0} {1:00}:{2:00} · {3:N0} images · {4} · {5:0} Mo/s · tampon {6:0} % · perdues à l'écriture {7:N0}",
-                s.Paused ? "❚❚ PAUSE" : "● REC", (int)t.TotalMinutes, t.Seconds, s.Written, FormatBytes(s.Bytes), s.WriteMBps, s.BufferFill * 100, s.DroppedBuffer);
+                tag, (int)t.TotalMinutes, t.Seconds, s.Written, FormatBytes(s.Bytes), s.WriteMBps, s.BufferFill * 100, s.DroppedBuffer);
             if (rec.WriteError != null) { StatusText = $"Erreur d'écriture : {rec.WriteError.Message}"; _ = StopRecordingAsync(); }
-            else if (s.LimitReached) _ = StopRecordingAsync();
+            else if (s.LimitReached) _ = StopRecordingAsync(next: true);
         }
 
         private static string FormatBytes(long b) =>

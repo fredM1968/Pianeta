@@ -104,6 +104,7 @@ namespace Pianeta.Ui {
                     limitValue = p.LimitValue;
                     PianetaSettings.LimitValue = limitValue;
                     RaisePropertyChanged(nameof(LimitValueText));
+                    RaisePropertyChanged(nameof(RepeatHint));
                 }
                 if (p.FilterName != null) FilterName = p.FilterName;
                 if (p.IrMode.HasValue) IrMode = p.IrMode.Value;

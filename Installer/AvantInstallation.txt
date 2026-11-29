@@ -1,4 +1,4 @@
-﻿Pianeta – acquisition planétaire et collimation pour NINA 3.2
+﻿Pianeta – acquisition, empilement et traitement planétaires, collimation pour NINA 3.2
 
 Pianeta sera installé dans le dossier des plugins de NINA :
 %LOCALAPPDATA%\NINA\Plugins\3.0.0\Pianeta
@@ -9,11 +9,14 @@ Après l'installation :
 1. Lance NINA, connecte ta caméra dans Équipement > Caméra (et, si tu les as, la monture et le moteur de mise
    au point).
 2. Dans l'onglet Acquisition de NINA, affiche le panneau Pianeta (icône en forme de planète à anneau, dans la barre
-   du haut), puis clique sur « Ouvrir Pianeta ».
+   du haut), puis clique sur la tuile « Ouvrir Pianeta » : une petite fenêtre propose Acquisition / Collimation,
+   Empilement, Dérotation et Traitement. Clique sur « Acquisition / Collimation ».
 3. Clique sur « Démarrer l'aperçu ». Les caméras ZWO et SVBony passent par la voie rapide (vidéo du SDK) ;
    les autres caméras passent par NINA, plus lentement.
+4. Les tuiles « Empilement », « Dérotation » et « Traitement » de la même petite fenêtre ouvrent les fenêtres
+   d'empilement des vidéos SER/AVI, de dérotation et de traitement des images. Elles n'ont pas besoin de caméra.
 
-Le manuel (Pianeta – Manuel utilisateur.pdf) est copié avec le plugin, dans le même dossier.
+Le manuel (Pianeta – Manuel utilisateur.pdf), s'il est fourni, est copié avec le plugin, dans le même dossier.
 
 Une mise à jour ou une désinstallation ne touche ni au journal de collimation (%LOCALAPPDATA%\NINA\Pianeta)
 ni aux réglages gardés dans le profil NINA.

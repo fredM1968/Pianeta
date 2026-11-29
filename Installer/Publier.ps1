@@ -41,6 +41,18 @@ if ($iscc) {
 Copy-Item $dll (Join-Path $sortie 'Pianeta.dll') -Force
 $sha = (Get-FileHash -Algorithm SHA256 $dll).Hash
 
+# Descriptions et mots-clés : ceux de Properties\AssemblyInfo.cs (affichés aussi par NINA), pour n'en tenir qu'un exemplaire
+$info = Get-Content -Raw -Encoding UTF8 (Join-Path $PSScriptRoot '..\Properties\AssemblyInfo.cs')
+function Get-Meta([string]$key) {
+    $m = [regex]::Match($info, '\[assembly: AssemblyMetadata\("' + [regex]::Escape($key) + '", "((?:[^"\\]|\\.)*)"\)\]')
+    if (-not $m.Success) { throw "AssemblyMetadata « $key » introuvable dans AssemblyInfo.cs" }
+    return $m.Groups[1].Value.Replace('\"', '"').Replace('\\', '\')
+}
+$short = Get-Meta 'ShortDescription'
+# Un paragraphe par partie (Acquisition, Empilement…) dans la fiche du plugin
+$long = [regex]::Replace((Get-Meta 'LongDescription'), '\. (?=(Acquisition|Empilement|Traitement|Dérotation d''images|Collimation|Journal|Crédits)\b)', ".`n`n")
+$tags = @((Get-Meta 'Tags').Split(',') | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+
 $manifest = [ordered]@{
     Name                      = 'Pianeta'
     Identifier                = 'f0cc28a3-1038-43b0-90fd-aff15f4836d9'   # = Guid de AssemblyInfo.cs
@@ -51,11 +63,11 @@ $manifest = [ordered]@{
     License                   = 'MPL-2.0'
     LicenseURL                = 'https://www.mozilla.org/en-US/MPL/2.0/'
     ChangelogURL              = 'https://github.com/fredM1968/Pianeta/releases'
-    Tags                      = @('Planétaire', 'Lunaire', 'Vidéo', 'SER', 'Collimation', 'Schmidt-Cassegrain')
+    Tags                      = $tags
     MinimumApplicationVersion = [ordered]@{ Major = '3'; Minor = '2'; Patch = '0'; Build = '0' }
     Descriptions              = [ordered]@{
-        ShortDescription = "Acquisition planétaire et lunaire, collimation assistée des Schmidt-Cassegrain."
-        LongDescription  = "Pianeta ajoute à NINA une fenêtre d'acquisition planétaire et lunaire, dans l'esprit de FireCapture, et une collimation assistée des Schmidt-Cassegrain.`n`nAcquisition : vidéo rapide des caméras ZWO et SVBony (SDK déjà chargé par NINA), voie NINA pour les autres ; zone (ROI), binning, 8 ou 16 bits, gain, pose ; enregistrement SER ou AVI avec compte rendu au format FireCapture (lu par AutoStakkert) ; histogramme et réglage automatique Planète ou Lune ; profils par objet ; netteté pour la mise au point avec le moteur de NINA ; aide au réglage de l'ADC ; mode IR ; suivi de planète par la monture.`n`nCollimation : coma mesurée avec sa marge d'erreur sur une étoile défocalisée, au foyer avec une Barlow ou au masque tri-Bahtinov ; collimation guidée (vis à tourner, cible sur l'image, bip et voix) ; recentrage par la monture, défocalisation et mise au point par le moteur ; assistant complet ; choix et pointage de l'étoile de collimation (lien avec Planitario) ; simulateur d'étoile pour s'entraîner de jour.`n`nJournal : mesures, collimations et vidéos, coma d'une nuit à l'autre, rapport HTML de la nuit, export CSV.`n`nCrédits : étoiles de collimation tirées de la base HYG v4.1 (David Nash, d'après Hipparcos, CC BY-SA 4.0)."
+        ShortDescription = $short
+        LongDescription  = $long
         FeaturedImageURL = ''
         ScreenshotURL    = ''
         AltScreenshotURL = ''
