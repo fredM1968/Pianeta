@@ -1,4 +1,4 @@
-using NINA.Core.Utility;
+﻿using NINA.Core.Utility;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -37,6 +37,11 @@ namespace Pianeta.Core.Collimation {
         public double PixelUm = 3.75;
         public double Obstruction = 0.37;       // ε : diamètre du secondaire / diamètre du primaire
         public double ApertureMm = 203;
+        // 1.14.0 : araignée d'un Newton (0 branche pour le SCT) : branches partant du centre, régulièrement espacées
+        public int Vanes = 0;
+        public double VaneMm = 0;               // largeur d'une branche
+        public double VaneAngleDeg = 10;        // direction de la première branche dans l'image (0 en haut, sens horaire)
+        public bool Newton;                     // vis du primaire (sinon : vis du secondaire d'un SCT)
         // Mise au point (jalon 7) : le donut vient de l'écart entre la position du moteur et le foyer (positions basses = intra-focal)
         public double FocusPos = 25000;          // position du foyer (pas du moteur), déplacée par le serrage des vis
         public double FocuserPos = 24880;        // position du moteur simulé
@@ -85,6 +90,69 @@ namespace Pianeta.Core.Collimation {
         public double DecPxPerMs = 0.018;
         public double DecBacklashMs = 800;                  // jeu en déclinaison à chaque inversion
 
+        /// <summary>
+        /// 1.14.0 : réglages du tube simulé. SCT : valeurs d'origine (LXD55 SC-8). Newton (200/1000 PDS par défaut) : vis du
+        /// primaire. Basculer le primaire de δ déplace l'étoile de 2 δ f et l'axe optique de δ (angle de champ) ; la coma d'un
+        /// paraboloïde vaut W131 = θ D / (32 N²) : la coma corrigée par pixel de déplacement de l'étoile est donc
+        /// pixel / (64 N³), la coma de champ pixel / (32 N³) par pixel d'écart au centre. 1/16 de tour d'une vis au pas de 1 mm,
+        /// à 95 mm du centre : environ 0,4 mrad, soit 0,8 mm (≈ 200 px) au foyer d'un 1000 mm. Le miroir avance d'un tiers du
+        /// déplacement de la vis : environ 18 px de diamètre de donut par tour à F/5. Moteur : environ 5 µm par pas.
+        /// La position de l'étoile et les vis repartent de zéro.
+        /// </summary>
+        public void ApplyTube(bool newton, double apertureMm = 200, double focalRatio = 5) {
+            var d = new SimulatorSettings();
+            Newton = newton;
+            StarX = StarY = 0;
+            ScrewTurns = new double[3];
+            if (!newton) {
+                FocalRatio = d.FocalRatio; Obstruction = d.Obstruction; ApertureMm = d.ApertureMm;
+                ScrewStepPx = d.ScrewStepPx; ComaUmPerPx = d.ComaUmPerPx; FieldComaUmPerPx = d.FieldComaUmPerPx;
+                PistonPxPerTurn = d.PistonPxPerTurn; PxPerStep = d.PxPerStep; RaPxPerMs = d.RaPxPerMs; DecPxPerMs = d.DecPxPerMs;
+                Vanes = 0; VaneMm = 0;
+            } else {
+                FocalRatio = Math.Max(2, focalRatio);
+                ApertureMm = apertureMm > 0 ? apertureMm : 200;
+                Obstruction = 0.29;                       // secondaire de 58 mm sur 200 mm (200PDS)
+                Vanes = 4;
+                VaneMm = 0.5;
+                UpdateNewtonModel();
+            }
+            // donut de départ de 60 px intra-focal (dans les deux cas)
+            FocusPos = d.FocusPos;
+            FocuserPos = EffFocusPos - 60 / EffPxPerStep;
+        }
+
+        /// <summary>Newton : effets des vis, du moteur et de la monture recalculés d'après le diamètre et le F/D (voir ApplyTube).</summary>
+        public void UpdateNewtonModel() {
+            if (!Newton) return;
+            var d = new SimulatorSettings();
+            double n = FocalRatio, n3 = n * n * n;
+            ComaUmPerPx = PixelUm / (64 * n3);
+            FieldComaUmPerPx = PixelUm / (32 * n3);
+            ScrewStepPx = 0.83e3 / PixelUm * ApertureMm * n / 1000;   // 0,83 mm pour 1000 mm de focale
+            PistonPxPerTurn = 330 / n / PixelUm;
+            PxPerStep = 5 / n / PixelUm;
+            // impulsions de guidage : même vitesse sur le ciel (″/ms) que pour le SCT, à la nouvelle échelle
+            double arc = 206.265 * PixelUm / (ApertureMm * FocalRatio), arcSct = 206.265 * PixelUm / (d.ApertureMm * d.FocalRatio);   // sans Barlow
+            RaPxPerMs = d.RaPxPerMs * arcSct / arc;
+            DecPxPerMs = d.DecPxPerMs * arcSct / arc;
+        }
+
+        /// <summary>Demi-largeur d'une branche de l'araignée, en rayon de pupille (0 : pas d'araignée).</summary>
+        public double VaneHalfWidth => Vanes > 0 && VaneMm > 0 && ApertureMm > 0 ? VaneMm / ApertureMm : 0;
+
+        /// <summary>Point de la pupille (rayon 1, y vers le bas) caché par une branche de l'araignée.</summary>
+        public bool UnderVane(double x, double y) {
+            double hw = VaneHalfWidth;
+            if (hw <= 0) return false;
+            for (int k = 0; k < Vanes; k++) {
+                double a = (VaneAngleDeg + 360.0 * k / Vanes) * Math.PI / 180;
+                double ux = Math.Sin(a), uy = -Math.Cos(a);   // 0 en haut, sens horaire
+                if (x * ux + y * uy > 0 && Math.Abs(-x * uy + y * ux) < hw) return true;
+            }
+            return false;
+        }
+
         public SimulatorSettings Clone() {
             var c = (SimulatorSettings)MemberwiseClone();
             c.ScrewClock = (double[])ScrewClock.Clone();
@@ -126,7 +194,7 @@ namespace Pianeta.Core.Collimation {
         }
 
         /// <summary>
-        /// Une vis tournée de « turns » tours (+ = serrer) : le secondaire bascule, l'étoile se déplace dans une direction propre
+        /// Une vis tournée de « turns » tours (+ = serrer) : le secondaire (ou le primaire d'un Newton) bascule, l'étoile se déplace dans une direction propre
         /// à la vis, la coma de collimation change d'autant (elle diminue quand l'étoile va vers le côté épais du donut) et la
         /// mise au point bouge un peu.
         /// </summary>
@@ -140,7 +208,7 @@ namespace Pianeta.Core.Collimation {
             StarY += dy;
             var c = CollimComaUm();
             SetCollimComaUm(c.X - ComaUmPerPx / Barlow * dx, c.Y - ComaUmPerPx / Barlow * dy);
-            FocusPos += turns * PistonPxPerTurn / PxPerStep;   // le secondaire avance : le foyer se déplace
+            FocusPos += turns * PistonPxPerTurn / PxPerStep;   // le miroir avance : le foyer se déplace
             ScrewTurns[i] += turns;
         }
 
@@ -163,7 +231,7 @@ namespace Pianeta.Core.Collimation {
     }
 
     /// <summary>
-    /// Fabrique des images réalistes d'une étoile défocalisée vue par un Schmidt-Cassegrain, pour mesurer la précision des
+    /// Fabrique des images réalistes d'une étoile défocalisée vue par un Schmidt-Cassegrain (ou un Newton et son araignée, 1.14.0), pour mesurer la précision des
     /// algorithmes et tester l'onglet Collimation par temps couvert. Optique géométrique : chaque point (x, y) d'une pupille
     /// annulaire arrive dans l'image en 2 N λ ∇W, avec W = W020 ρ² + coma + astigmatisme. À chaque image, la turbulence
     /// ajoute une coma et un astigmatisme aléatoires (statistique de Kolmogorov, Noll 1976), une agitation et un flou.
@@ -207,17 +275,21 @@ namespace Pianeta.Core.Collimation {
             double dd = Math.Max(4, s.DonutDiameterPx);
             double area = Math.PI * dd * dd / 4 * (1 - s.Obstruction * s.Obstruction);
             int n = (int)Math.Max(60000, Math.Min(400000, area * 12));
-            px = new double[n];
-            py = new double[n];
+            var lx = new List<double>(n);
+            var ly = new List<double>(n);
             double e2 = s.Obstruction * s.Obstruction;
             for (int i = 0; i < n; i++) {
                 // suite de Fibonacci sur l'anneau : échantillonnage régulier, sans bruit de tirage
                 double u = (i + 0.5) / n;
                 double r = Math.Sqrt(e2 + (1 - e2) * u);
                 double t = i * 2.399963229728653;   // angle d'or
-                px[i] = r * Math.Cos(t);
-                py[i] = r * Math.Sin(t);
+                double x = r * Math.Cos(t), y = r * Math.Sin(t);
+                if (s.UnderVane(x, y)) continue;    // 1.14.0 : branches de l'araignée d'un Newton
+                lx.Add(x);
+                ly.Add(y);
             }
+            px = lx.ToArray();
+            py = ly.ToArray();
             k = 2 * s.N * s.LambdaUm / s.PixelUm;
 
             // Coma de collimation (et de champ si l'étoile n'est pas centrée), en λ à la longueur d'onde simulée
@@ -239,7 +311,8 @@ namespace Pianeta.Core.Collimation {
             // Près du foyer : figure de diffraction (transformée de Fourier de la pupille), turbulence en modes de Zernike.
             // Luminosité : le maximum de la figure sans turbulence à cette défocalisation vaut « peak », comme le donut géométrique.
             if (Math.Abs(s.W020) < WaveLimit) {
-                wave = new WaveSimulator(s.N, s.LambdaUm, s.PixelUm, s.Obstruction, s.ApertureMm, s.R0AtLambdaMm, seed + 7);
+                wave = new WaveSimulator(s.N, s.LambdaUm, s.PixelUm, s.Obstruction, s.ApertureMm, s.R0AtLambdaMm, seed + 7,
+                                         s.Vanes, s.VaneHalfWidth, s.VaneAngleDeg);
                 var p0 = wave.Psf(s.W020, 0, 0, false);
                 for (int i = 0; i < p0.Length; i++) if (p0[i] > waveMax) waveMax = p0[i];
             }

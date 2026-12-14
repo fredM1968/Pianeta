@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics;
 
 namespace Pianeta.Core {
 
@@ -12,6 +13,7 @@ namespace Pianeta.Core {
         public int MaxValue;          // valeur brute maximale de l'image
         public int FullScale;         // valeur maximale possible
         public long Index;
+        public double White;          // 1.14.0 : niveau du blanc de l'étirement automatique (0 sinon)
     }
 
     /// <summary>
@@ -19,7 +21,59 @@ namespace Pianeta.Core {
     /// Le dématriçage donne à chaque pixel les couleurs de son bloc 2 × 2 : rapide, assez bon pour viser et régler,
     /// sans balance des blancs. Les données enregistrées (jalon 3) resteront brutes.
     /// </summary>
+    /// <summary>
+    /// 1.14.0 : blanc de l'étirement automatique de l'aperçu, lissé d'une image à l'autre (moyenne glissante d'une demi-seconde).
+    /// Il saute aussitôt si l'image devient bien plus brillante (× 1,5 : planète qui entre dans le champ), et repart de la
+    /// valeur de l'image après un changement de taille ou deux secondes sans image. Une étoile au point d'un Newton à F/5
+    /// (presque un seul pixel) faisait varier le blanc de 17 % en moyenne d'une image à l'autre (jusqu'à 50 %) : clignotement
+    /// du fond. Avec le bloc 2 × 2 et ce lissage : environ 1 % (3 % au plus), sur 300 images simulées.
+    /// Une seule image est rendue à la fois : pas d'accès concurrent.
+    /// </summary>
+    internal sealed class StretchMemory {
+        private double white;
+        private long ticks;
+        private int width, height;
+
+        public double Filter(double high, int w, int h) {
+            long t = Stopwatch.GetTimestamp();
+            double dt = (t - ticks) / (double)Stopwatch.Frequency;
+            if (white <= 0 || w != width || h != height || dt > 2 || high > 1.5 * white) white = high;
+            else white += (1 - Math.Exp(-Math.Max(0, dt) / 0.5)) * (high - white);
+            ticks = t;
+            width = w;
+            height = h;
+            return white;
+        }
+    }
+
     internal static class FrameRenderer {
+
+        /// <summary>
+        /// 1.14.0 : moyenne du bloc de 2 × 2 pixels le plus brillant, parmi les blocs dont le deuxième pixel s'écarte du plus
+        /// faible d'au moins 15 % de l'écart du plus fort. Une étoile au point, même presque dans un seul pixel, la donne de
+        /// façon stable quelle que soit sa position dans le pixel ; un pixel chaud isolé ne compte pas ; pour une planète,
+        /// c'est à peu près son maximum.
+        /// </summary>
+        private static double BrightBlockMean(ushort[] px, int w, int h) {
+            int best = 0;
+            for (int y = 0; y + 1 < h; y++) {
+                int r0 = y * w, r1 = r0 + w;
+                for (int x = 0; x + 1 < w; x++) {
+                    int p = px[r0 + x], q = px[r0 + x + 1], r = px[r1 + x], t = px[r1 + x + 1];
+                    int sum = p + q + r + t;
+                    if (sum <= best) continue;
+                    // tri des quatre valeurs : p ≤ q ≤ r ≤ t
+                    int u;
+                    if (p > q) { u = p; p = q; q = u; }
+                    if (r > t) { u = r; r = t; t = u; }
+                    if (p > r) { u = p; p = r; r = u; }
+                    if (q > t) { u = q; q = t; t = u; }
+                    if (q > r) { u = q; q = r; r = u; }
+                    if ((r - p) * 100L >= 15L * (t - p)) best = sum;
+                }
+            }
+            return best / 4.0;
+        }
 
         /// <param name="saturation">Renforcement des couleurs (1 = aucun ; 3 pour voir les franges de dispersion, réglage de l'ADC).</param>
         /// <param name="grayBayer">Matrice réelle du capteur quand l'image est affichée en monochrome (mode IR).</param>
@@ -27,20 +81,19 @@ namespace Pianeta.Core {
         /// la grille de la matrice (mode IR) : valeur affichée = fond moyen + (valeur − fond de sa couleur) × gain de sa couleur.</param>
         /// <param name="strong">Étirement fort (jalon 9b, masque tri-Bahtinov) : blanc à 99,5 % des pixels, sans tenir compte du
         /// cœur saturé de l'étoile ; les aigrettes, à quelques dizaines d'ADU du fond, deviennent visibles.</param>
+        /// <param name="memory">1.14.0 : blanc de l'étirement automatique lissé d'une image à l'autre (voir StretchMemory).</param>
         public static RenderedFrame Render(Frame f, BayerPattern pattern, bool autoStretch, double gamma,
                                            double saturation = 1, BayerPattern grayBayer = BayerPattern.None, double[] channelGains = null,
-                                           bool strong = false) {
+                                           bool strong = false, StretchMemory memory = null) {
             int w = f.Width, h = f.Height, n = w * h;
             var px = f.Pixels;
             if (px == null || n <= 0 || px.Length < n) return null;
 
             // Valeur maximale de l'image (saturation) et pleine échelle du capteur
-            int max = 0, maxPair = 0;
+            int max = 0;
             for (int i = 0; i < n; i++) {
                 int v = px[i];
                 if (v > max) max = v;
-                // maximum de deux pixels voisins : un pixel chaud isolé ne compte pas, une étoile au point si
-                if (i + 1 < n) { int m2 = v < px[i + 1] ? v : px[i + 1]; if (m2 > maxPair) maxPair = m2; }
             }
             int fullScale = f.BitDepth >= 1 && f.BitDepth < 16 ? (1 << f.BitDepth) - 1 : 65535;
             if (max > fullScale) fullScale = 65535;   // pilote qui renvoie des données déjà mises sur 16 bits
@@ -58,8 +111,9 @@ namespace Pianeta.Core {
                 MinimumRange(ref low, ref high, 24, fullScale);
             } else if (autoStretch) {
                 // centiles sur un échantillon : 0,5 % pour le noir, 99,95 % pour le blanc (le disque d'une planète reste visible) ;
-                // blanc au moins à 90 % du maximum de l'image : une étoile au point (quelques pixels, souvent absente de
-                // l'échantillon) ne laisse plus le fond s'étirer jusqu'au blanc d'une image à l'autre (clignotement)
+                // blanc au moins à 90 % de la moyenne du bloc de 2 × 2 pixels le plus brillant : une étoile au point (quelques
+                // pixels, souvent absente de l'échantillon) ne laisse plus le fond s'étirer jusqu'au blanc (clignotement) ;
+                // 1.14.0 : bloc 2 × 2 au lieu du plus faible de deux voisins, et blanc lissé d'une image à l'autre
                 int step = Math.Max(1, n / 60000);
                 int count = (n + step - 1) / step;
                 var sample = new ushort[count];
@@ -67,9 +121,11 @@ namespace Pianeta.Core {
                 for (int i = 0; i < n && k < count; i += step) sample[k++] = px[i];
                 Array.Sort(sample, 0, k);
                 low = sample[(int)(k * 0.005)];
-                high = Math.Max(sample[Math.Min(k - 1, (int)(k * 0.9995))], maxPair * 0.9);
+                high = Math.Max(sample[Math.Min(k - 1, (int)(k * 0.9995))], 0.9 * BrightBlockMean(px, w, h));
+                if (memory != null) high = Math.Min(memory.Filter(high, w, h), fullScale);
                 MinimumRange(ref low, ref high, 16, fullScale);
             }
+            double white = autoStretch && !strong ? high : 0;
 
             // Table de correspondance : 4096 niveaux suffisent pour l'écran
             double g = gamma <= 0.05 ? 1 : gamma;
@@ -94,7 +150,7 @@ namespace Pianeta.Core {
                 } else {
                     for (int i = 0; i < n; i++) gray[i] = lut[Level(px[i], low, scale)];
                 }
-                return new RenderedFrame { Pixels = gray, Width = w, Height = h, Color = false, MaxValue = max, FullScale = fullScale, Index = f.Index };
+                return new RenderedFrame { Pixels = gray, Width = w, Height = h, Color = false, MaxValue = max, FullScale = fullScale, Index = f.Index, White = white };
             }
 
             // Position du rouge et du bleu dans le bloc 2 × 2
@@ -127,7 +183,7 @@ namespace Pianeta.Core {
                     }
                 }
             }
-            return new RenderedFrame { Pixels = bgr, Width = w, Height = h, Color = true, MaxValue = max, FullScale = fullScale, Index = f.Index };
+            return new RenderedFrame { Pixels = bgr, Width = w, Height = h, Color = true, MaxValue = max, FullScale = fullScale, Index = f.Index, White = white };
         }
 
         /// <summary>Position du rouge et du bleu dans le bloc 2 × 2 de la matrice.</summary>

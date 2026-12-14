@@ -32,6 +32,7 @@ namespace Pianeta.Ui {
                 if (!SetField(ref useSimulator, value)) return;
                 UpdatePatternCache();
                 RaisePropertyChanged(nameof(SimExpectedText));
+                RaisePropertyChanged(nameof(TubeInfoText));   // 1.14.0 : Newton : optique du simulateur ou du profil de NINA
                 if (IsRunning) _ = RestartAsync();
             }
         }
@@ -84,7 +85,13 @@ namespace Pianeta.Ui {
         }
         public string SimFocalRatioText {
             get => SimNumber(simSettings.FocalRatio);
-            set { if (TryParse(value, out double v)) SetSim(s => s.FocalRatio = Clamp(v, 2, 60), nameof(SimFocalRatioText)); else RaisePropertyChanged(); }
+            set {
+                // 1.14.0 : Newton : effets des vis, du moteur et de la monture recalculés pour le nouveau F/D
+                if (TryParse(value, out double v)) SetSim(s => { s.FocalRatio = Clamp(v, 2, 60); s.UpdateNewtonModel(); }, nameof(SimFocalRatioText));
+                else RaisePropertyChanged();
+                RaisePropertyChanged(nameof(SimScrewHint));
+                RaisePropertyChanged(nameof(TubeInfoText));
+            }
         }
         public string SimObstructionText {
             get => SimNumber(simSettings.Obstruction);

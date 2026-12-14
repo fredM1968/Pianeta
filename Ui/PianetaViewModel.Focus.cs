@@ -170,7 +170,7 @@ namespace Pianeta.Ui {
             }
             if (calibration != null && calibration.Valid) {
                 calibration.Scale(r);
-                PianetaSettings.ScrewCalibration = calibration.Serialize();
+                ScrewCalibrationSetting = calibration.Serialize();
                 UpdateCalibrationText();
             }
             simSettings.SetBarlow(newB);

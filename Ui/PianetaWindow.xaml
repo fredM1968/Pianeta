@@ -825,6 +825,22 @@
                         <Button Content="{Binding StartStopText}" Command="{Binding StartStopCommand}"
                                 Margin="0,8,0,4" Height="34" FontWeight="SemiBold" />
 
+                        <!-- 1.14.0 : tube réglé (SCT : vis du secondaire ; Newton : vis du primaire) -->
+                        <Expander Style="{StaticResource Fold}" Header="Télescope" IsExpanded="{Binding Folds[ColTube]}">
+                            <StackPanel>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="150" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Style="{StaticResource Label}" Text="Type de tube" />
+                                    <ComboBox Grid.Column="1" ItemsSource="{Binding TubeTypes}" SelectedItem="{Binding SelectedTubeType}" Margin="0,2"
+                                              ToolTip="Schmidt-Cassegrain : vis du secondaire. Newton : vis du primaire, à l'arrière. Calibration des vis et effet appris sont gardés pour chaque tube ; le simulateur prend le tube choisi" />
+                                </Grid>
+                                <TextBlock Text="{Binding TubeInfoText}" Style="{StaticResource Hint}" FontSize="12" />
+                            </StackPanel>
+                        </Expander>
+
                         <Expander Style="{StaticResource Fold}" Header="Source d&apos;images" IsExpanded="{Binding Folds[ColSource]}">
                             <StackPanel>
                                 <Grid ToolTip="Étoile défocalisée simulée (coma, turbulence et bruit réglables) à la place de la caméra : pour tester sans ciel">
@@ -908,10 +924,31 @@
                                         <TextBox Grid.Row="5" Grid.Column="1" Text="{Binding SimFocalRatioText}" KeyDown="CommitOnEnter" Margin="0,2" VerticalContentAlignment="Center" />
                                         <TextBlock Grid.Row="6" Style="{StaticResource Label}" Text="Obstruction" />
                                         <TextBox Grid.Row="6" Grid.Column="1" Text="{Binding SimObstructionText}" KeyDown="CommitOnEnter" Margin="0,2" VerticalContentAlignment="Center"
-                                                 ToolTip="Diamètre du secondaire / diamètre du primaire (0,37 pour le LXD55 SC-8)" />
+                                                 ToolTip="Diamètre du secondaire / diamètre du primaire (0,37 pour le LXD55 SC-8, 0,29 pour un Newton 200/1000 PDS)" />
+                                    </Grid>
+                                    <!-- 1.14.0 : Newton simulé : diamètre et araignée -->
+                                    <Grid Visibility="{Binding IsNewton, Converter={StaticResource BoolToVis}}">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="150" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                        </Grid.RowDefinitions>
+                                        <TextBlock Style="{StaticResource Label}" Text="Diamètre (mm)" />
+                                        <TextBox Grid.Column="1" Text="{Binding SimApertureText}" KeyDown="CommitOnEnter" Margin="0,2" VerticalContentAlignment="Center"
+                                                 ToolTip="Diamètre du primaire du Newton simulé (200 mm pour le 200/1000 PDS)" />
+                                        <TextBlock Grid.Row="1" Style="{StaticResource Label}" Text="Branches de l'araignée" />
+                                        <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding SimVanesText}" KeyDown="CommitOnEnter" Margin="0,2" VerticalContentAlignment="Center"
+                                                 ToolTip="0 à 4 branches (4 sur le 200/1000 PDS)" />
+                                        <TextBlock Grid.Row="2" Style="{StaticResource Label}" Text="Largeur des branches (mm)" />
+                                        <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding SimVaneWidthText}" KeyDown="CommitOnEnter" Margin="0,2" VerticalContentAlignment="Center"
+                                                 ToolTip="0,5 mm sur les Newton Sky-Watcher F/5 ; 1 à 2 mm sur bien d'autres tubes" />
                                     </Grid>
                                     <TextBlock Text="{Binding SimExpectedText}" Style="{StaticResource Hint}" FontSize="12" />
-                                    <TextBlock Text="Vis du secondaire simulées (vers la droite : serrer)" FontWeight="SemiBold" Margin="0,10,0,4" />
+                                    <TextBlock Text="{Binding SimScrewsTitle}" FontWeight="SemiBold" Margin="0,10,0,4" />
                                     <Grid>
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="40" />
@@ -924,13 +961,13 @@
                                             <RowDefinition Height="Auto" />
                                         </Grid.RowDefinitions>
                                         <TextBlock Text="A" VerticalAlignment="Center" FontWeight="SemiBold" />
-                                        <Slider Grid.Column="1" Minimum="-0.25" Maximum="0.25" Value="{Binding SimScrewA}" SmallChange="0.001" LargeChange="0.0625" VerticalAlignment="Center" />
+                                        <Slider Grid.Column="1" Minimum="{Binding SimScrewMin}" Maximum="{Binding SimScrewRange}" Value="{Binding SimScrewA}" SmallChange="0.001" LargeChange="0.0625" IsMoveToPointEnabled="False" VerticalAlignment="Center" />
                                         <TextBlock Grid.Column="2" Text="{Binding SimScrewAText}" VerticalAlignment="Center" TextAlignment="Right" FontFamily="Consolas" />
                                         <TextBlock Grid.Row="1" Text="B" VerticalAlignment="Center" FontWeight="SemiBold" />
-                                        <Slider Grid.Row="1" Grid.Column="1" Minimum="-0.25" Maximum="0.25" Value="{Binding SimScrewB}" SmallChange="0.001" LargeChange="0.0625" VerticalAlignment="Center" Margin="0,4" />
+                                        <Slider Grid.Row="1" Grid.Column="1" Minimum="{Binding SimScrewMin}" Maximum="{Binding SimScrewRange}" Value="{Binding SimScrewB}" SmallChange="0.001" LargeChange="0.0625" IsMoveToPointEnabled="False" VerticalAlignment="Center" Margin="0,4" />
                                         <TextBlock Grid.Row="1" Grid.Column="2" Text="{Binding SimScrewBText}" VerticalAlignment="Center" TextAlignment="Right" FontFamily="Consolas" />
                                         <TextBlock Grid.Row="2" Text="C" VerticalAlignment="Center" FontWeight="SemiBold" />
-                                        <Slider Grid.Row="2" Grid.Column="1" Minimum="-0.25" Maximum="0.25" Value="{Binding SimScrewC}" SmallChange="0.001" LargeChange="0.0625" VerticalAlignment="Center" />
+                                        <Slider Grid.Row="2" Grid.Column="1" Minimum="{Binding SimScrewMin}" Maximum="{Binding SimScrewRange}" Value="{Binding SimScrewC}" SmallChange="0.001" LargeChange="0.0625" IsMoveToPointEnabled="False" VerticalAlignment="Center" />
                                         <TextBlock Grid.Row="2" Grid.Column="2" Text="{Binding SimScrewCText}" VerticalAlignment="Center" TextAlignment="Right" FontFamily="Consolas" />
                                     </Grid>
                                     <TextBlock Text="{Binding SimFocuserText}" Style="{StaticResource Hint}" FontSize="12" />
@@ -942,8 +979,7 @@
                                         <Button Content="Vis à zéro" Command="{Binding SimScrewsZeroCommand}" Height="28" Padding="10,0" Margin="0,0,0,6"
                                                 ToolTip="Ramène les trois vis simulées à zéro : la coma redevient celle du champ « Coma W131 » (recentre ensuite l'étoile)" />
                                     </WrapPanel>
-                                    <TextBlock Style="{StaticResource Hint}"
-                                               Text="Glissières : la flèche du clavier tourne d'un millième de tour, un clic sur la piste de 1/16. Chaque vis déplace l'étoile et change la coma, comme sur le télescope : 1/16 de tour pousse l'étoile d'environ 120 px." />
+                                    <TextBlock Style="{StaticResource Hint}" Text="{Binding SimScrewHint}" />
                                     <TextBlock Style="{StaticResource Hint}"
                                                Text="Pose et gain de l'onglet Acquisition règlent la luminosité ; « Auto » et l'enregistrement SER fonctionnent comme avec la caméra." />
                                 </StackPanel>
@@ -1108,9 +1144,9 @@
                                             <TextBlock Text="{Binding GuideDetail}" FontSize="13" Foreground="{Binding GuideBrush}" TextWrapping="Wrap" Margin="0,4,0,0" />
                                             <TextBlock Text="{Binding GuideInfo}" FontSize="12" Foreground="{Binding GuideBrush}" Opacity="0.85" TextWrapping="Wrap" Margin="0,4,0,0" />
                                         </StackPanel>
-                                        <!-- schéma du tube vu de face : la vis à tourner en couleur -->
+                                        <!-- schéma du tube vu de face (SCT) ou de l'arrière (Newton) : la vis à tourner en couleur -->
                                         <Viewbox Grid.Column="1" Width="96" Height="96" Margin="8,0,0,0" VerticalAlignment="Top"
-                                                 ToolTip="Tube vu de face (côté lame de fermeture) : positions des vis A, B, C">
+                                                 ToolTip="{Binding ScrewSchemaTip}">
                                             <Canvas Width="100" Height="100">
                                                 <Ellipse Canvas.Left="4" Canvas.Top="4" Width="92" Height="92" Stroke="#FF5A6A70" StrokeThickness="2" />
                                                 <Ellipse Canvas.Left="34" Canvas.Top="34" Width="32" Height="32" Fill="#FF2E3A3E" />
@@ -1176,7 +1212,7 @@
                                              ToolTip="Coma corrigée par seconde d'arc de déplacement de l'étoile vers le côté épais. Appris automatiquement à chaque itération" />
                                     <TextBlock Grid.Row="3" Style="{StaticResource Label}" Text="Positions des vis A ; B ; C (h)" />
                                     <TextBox Grid.Row="3" Grid.Column="1" Text="{Binding ScrewPositionsText}" KeyDown="CommitOnEnter" Margin="0,2" VerticalContentAlignment="Center"
-                                             ToolTip="Positions des vis sur le tube vu de face (côté lame de fermeture), en heures : pour le schéma et les messages" />
+                                             ToolTip="{Binding ScrewPositionsTip}" />
                                 </Grid>
                                 <Grid Margin="0,4,0,0">
                                     <Grid.ColumnDefinitions>
@@ -1200,6 +1236,9 @@
 
                         <Expander Style="{StaticResource Fold}" Header="Au foyer (Barlow)" IsExpanded="{Binding Folds[ColFocus]}">
                             <StackPanel>
+                                <TextBlock Style="{StaticResource Hint}" Foreground="#FFFFC857" Margin="0,0,0,4"
+                                           Visibility="{Binding IsNewton, Converter={StaticResource BoolToVis}}"
+                                           Text="Mesure calée pour un Schmidt-Cassegrain sans araignée : pas encore validée sur un Newton (les aigrettes de l'araignée s'ajoutent au premier anneau)." />
                                 <Grid>
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="150" />
@@ -1322,6 +1361,9 @@
 
                         <Expander Style="{StaticResource Fold}" Header="Masque tri-Bahtinov" IsExpanded="{Binding Folds[ColMask]}">
                             <StackPanel>
+                                <TextBlock Style="{StaticResource Hint}" Foreground="#FFFFC857" Margin="0,0,0,4"
+                                           Visibility="{Binding IsNewton, Converter={StaticResource BoolToVis}}"
+                                           Text="Géométrie du masque de Fred (SCT de 204 mm) : pas encore adaptée à un Newton (masque à sa taille, aigrettes de l'araignée)." />
                                 <TextBlock Text="{Binding MaskSamplingText}" Style="{StaticResource Hint}" FontSize="12" />
                                 <Grid Margin="0,6,0,0" ToolTip="Affichage seulement : fond au noir, blanc à 99,5 % des pixels ; le cœur de l'étoile sature, les aigrettes ressortent. À décocher pour les planètes">
                                     <Grid.ColumnDefinitions>

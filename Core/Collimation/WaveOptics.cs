@@ -60,7 +60,9 @@ namespace Pianeta.Core.Collimation {
         // variances résiduelles de Noll (rad² pour (D/r0)^(5/3) = 1) : Δ1 à Δ11
         private static readonly double[] Noll = { 1.0299, 0.582, 0.134, 0.111, 0.0880, 0.0648, 0.0587, 0.0525, 0.0463, 0.0401, 0.0377 };
 
-        public WaveSimulator(double focalRatio, double lambdaUm, double pixelUm, double obstruction, double apertureMm, double r0Mm, int seed) {
+        /// <param name="vanes">1.14.0 : branches de l'araignée d'un Newton (0 : aucune), demi-largeur en rayon de pupille, direction de la première (0 en haut, sens horaire)</param>
+        public WaveSimulator(double focalRatio, double lambdaUm, double pixelUm, double obstruction, double apertureMm, double r0Mm, int seed,
+                             int vanes = 0, double vaneHalfWidth = 0, double vaneAngleDeg = 0) {
             double q = pixelUm / (lambdaUm * focalRatio);       // pixel en λ/D
             n = q > 0.25 ? 128 : 256;
             double dp = n * q;                                   // diamètre de la pupille (points)
@@ -76,8 +78,10 @@ namespace Pianeta.Core.Collimation {
                     double ux = (x - n / 2.0 + 0.5) / (dp / 2), uy = (y - n / 2.0 + 0.5) / (dp / 2);
                     double r = Math.Sqrt(ux * ux + uy * uy);
                     if (r > 1 || r < obstruction) continue;
+                    double t = VaneTransmission(ux, uy, vanes, vaneHalfWidth, vaneAngleDeg, 2 / dp);
+                    if (t <= 0) continue;
                     double th = Math.Atan2(uy, ux), r2 = r * r;
-                    mask[i] = 1;
+                    mask[i] = t;
                     rho2[i] = r2;
                     px[i] = ux;
                     py[i] = uy;
@@ -96,6 +100,24 @@ namespace Pianeta.Core.Collimation {
             turbK = r0Mm > 0 ? Math.Pow(apertureMm / r0Mm, 5.0 / 3.0) : 0;
             shiftK = 2 * Math.PI * (dp / 2) / n;
             rng = new Random(seed);
+        }
+
+        /// <summary>
+        /// Part de la surface d'un point de la pupille (côté « cell ») laissée libre par les branches de l'araignée : une branche
+        /// plus fine qu'un point n'en cache qu'une partie (la figure de diffraction garde ainsi ses aigrettes, atténuées).
+        /// </summary>
+        private static double VaneTransmission(double x, double y, int vanes, double hw, double angleDeg, double cell) {
+            if (vanes <= 0 || hw <= 0) return 1;
+            double t = 1;
+            for (int k = 0; k < vanes; k++) {
+                double a = (angleDeg + 360.0 * k / vanes) * Math.PI / 180;
+                double ux = Math.Sin(a), uy = -Math.Cos(a);
+                if (x * ux + y * uy < -cell / 2) continue;           // de l'autre côté du centre
+                double d = -x * uy + y * ux;                          // distance signée à l'axe de la branche
+                double overlap = Math.Max(0, Math.Min(d + cell / 2, hw) - Math.Max(d - cell / 2, -hw));
+                t *= Math.Max(0, 1 - overlap / cell);
+            }
+            return t;
         }
 
         private double Normal() {
@@ -118,8 +140,8 @@ namespace Pianeta.Core.Collimation {
                 if (mask[i] == 0) continue;
                 double ph = 2 * Math.PI * (w020 * rho2[i] + rho2[i] * (comaX * px[i] + comaY * py[i])) + shiftK * (shiftX * px[i] + shiftY * py[i]);
                 for (int j = 0; j < 10; j++) if (c[j] != 0) ph += c[j] * modes[j][i];
-                re[i] = Math.Cos(ph);
-                im[i] = Math.Sin(ph);
+                re[i] = mask[i] * Math.Cos(ph);   // 1.14.0 : transmission (branches plus fines qu'un point de la pupille)
+                im[i] = mask[i] * Math.Sin(ph);
             }
             Fft.Transform2D(re, im, n);
             // intensité, recentrée (équivalent de fftshift)

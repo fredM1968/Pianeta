@@ -135,7 +135,13 @@ namespace Pianeta.Ui {
             FocusReturnCommand = new PianetaCommand(async _ => await RunActionAsync(ct => ReturnToFocusAsync(ct), "Retour au foyer."), _ => CanAct && vcurve.Valid);
             UpdateMountText();
             BuildSteps();
+            assistantText = DefaultAssistantText;   // 1.14.0 : déroulé du tube choisi
         }
+
+        /// <summary>1.14.0 : déroulé annoncé, selon le tube.</summary>
+        private string DefaultAssistantText => IsNewton
+            ? "Déroulé complet : contrôles (secondaire, vis de blocage), centrage, donut grossier, collimation, contrôle extra-focal, donut fin, collimation, contrôle, blocage du primaire et vérification, retour au foyer. Seules les vis restent à la main."
+            : "Déroulé complet : centrage, donut grossier, collimation, contrôle extra-focal, donut fin, collimation, contrôle, retour au foyer, contrôle au foyer avec la Barlow. Seules les vis restent à la main.";
 
         private bool CanAct => IsRunning && !assistantRunning && !guideRunning && !measuring && !actionRunning;
 
@@ -464,10 +470,15 @@ namespace Pianeta.Ui {
 
         private void BuildSteps() {
             AssistantSteps.Clear();
-            foreach (var name in new[] {
-                "Contrôles", "Centrage de l'étoile", "Donut grossier intra-focal", "Collimation grossière", "Contrôle extra-focal (grossier)",
-                "Donut fin intra-focal", "Collimation fine", "Contrôle extra-focal (fin)", "Retour au foyer", "Contrôle au foyer (Barlow)" })
-                AssistantSteps.Add(new AssistantStep { Name = name, Text = name });
+            // 1.14.0 : Newton : blocage du primaire et vérification à la place du contrôle au foyer (pas encore calé pour un Newton)
+            var names = IsNewton
+                ? new[] {
+                    "Contrôles", "Centrage de l'étoile", "Donut grossier intra-focal", "Collimation grossière", "Contrôle extra-focal (grossier)",
+                    "Donut fin intra-focal", "Collimation fine", "Contrôle extra-focal (fin)", "Blocage du primaire et vérification", "Retour au foyer" }
+                : new[] {
+                    "Contrôles", "Centrage de l'étoile", "Donut grossier intra-focal", "Collimation grossière", "Contrôle extra-focal (grossier)",
+                    "Donut fin intra-focal", "Collimation fine", "Contrôle extra-focal (fin)", "Retour au foyer", "Contrôle au foyer (Barlow)" };
+            foreach (var name in names) AssistantSteps.Add(new AssistantStep { Name = name, Text = name });
         }
 
         private void MarkStep(int i, string mark, string detail = null) {
@@ -557,6 +568,7 @@ namespace Pianeta.Ui {
             assistantCts = new CancellationTokenSource();
             var ct = assistantCts.Token;
             BuildSteps();
+            bool newton = IsNewton;
             StartTracking();
             CommandManager.InvalidateRequerySuggested();
             int step = 0;
@@ -564,6 +576,9 @@ namespace Pianeta.Ui {
             try {
                 // 1. Contrôles
                 MarkStep(step, "▶");
+                if (newton)
+                    await WaitUserAsync("Avant de commencer",
+                        "Newton : secondaire centré et orienté au laser ou au Cheshire ; vis de blocage du primaire desserrées d'un demi-tour (les ressorts tiennent le miroir).", ct);
                 var mount = Mount;
                 double? alt = mount != null && mount.Available ? mount.AltitudeDeg : null;
                 string control = alt.HasValue
@@ -620,6 +635,20 @@ namespace Pianeta.Ui {
                 } else MarkStep(step, "–", "non demandé");
                 step++;
 
+                // 1.14.0 : Newton : vis de blocage resserrées, puis mesure (et correction si le blocage a décalé le réglage)
+                if (newton) {
+                    MarkStep(step, "▶");
+                    await WaitUserAsync("Resserre les vis de blocage",
+                        "Resserre doucement les trois vis de blocage du primaire, sans forcer. Si une correction est encore demandée ensuite, desserre à peine la vis de blocage voisine de la vis à tourner.", ct);
+                    await CenterOrAskAsync(ct);
+                    ok = await RunGuidedLoopAsync(PianetaSettings.FineThreshold, ct);
+                    ct.ThrowIfCancellationRequested();
+                    if (!ok) throw new InvalidOperationException("Vérification après blocage interrompue.");
+                    finalW = lastW131; finalS = lastSigma;
+                    MarkStep(step, "✓", string.Format(Fr, "coma {0:0.000} ± {1:0.000} λ, vis bloquées", lastW131, lastSigma));
+                    step++;
+                }
+
                 // 9. Retour au foyer
                 MarkStep(step, "▶");
                 var foc = Focuser;
@@ -629,14 +658,14 @@ namespace Pianeta.Ui {
                 } else MarkStep(step, "–", "à faire à la main");
                 step++;
 
-                // 10. Contrôle au foyer (jalon 8)
+                // 10. Contrôle au foyer (jalon 8) ; pas sur un Newton (1.14.0 : mesure au foyer pas encore calée avec l'araignée)
                 string atFocusText = "";
-                if (PianetaSettings.FocusCheck) {
+                if (!newton && PianetaSettings.FocusCheck) {
                     MarkStep(step, "▶");
                     atFocusText = await FocusCheckAsync(ct);
                     MarkStep(step, "✓", atFocusText);
                     atFocusText = " ; " + atFocusText;
-                } else MarkStep(step, "–", "non demandé");
+                } else if (!newton) MarkStep(step, "–", "non demandé");
                 AssistantText = string.Format(Fr, "Collimation terminée : coma {0:0.000} ± {1:0.000} λ au donut fin{2}.", finalW, finalS, atFocusText);
                 ShowGuideMessage("Assistant terminé", AssistantText);
                 Say("Collimation terminée.");

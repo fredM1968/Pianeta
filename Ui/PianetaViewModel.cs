@@ -4,7 +4,9 @@ using NINA.Equipment.Interfaces.Mediator;
 using Pianeta.Core;
 using Pianeta.Core.Collimation;
 using Pianeta.Core.Recording;
+using Pianeta.Core.Poa;
 using Pianeta.Core.Svb;
+using Pianeta.Core.Toup;
 using Pianeta.Core.Zwo;
 using NINA.Profile.Interfaces;
 using System.IO;
@@ -47,6 +49,11 @@ namespace Pianeta.Ui {
         private IPreviewEngine engine;
         private ZwoCamera zwo;
         private SvbCamera svb;           // 0.9.4 : voie rapide SVBony (SV605CC)
+        private PoaCamera poa;           // 1.13.0 : voie rapide Player One
+        private ToupCamera toup;         // 1.15.0 : voie rapide de la famille ToupTek (Altair, ToupTek, Omegon…)
+
+        /// <summary>Caméra prise en charge par une voie rapide (SDK du fabricant).</summary>
+        private bool HasFastCamera => zwo != null || svb != null || poa != null || toup != null;
         private readonly DispatcherTimer timer;
         private BayerPattern sensorPattern = BayerPattern.None;
         private int sensorWidth, sensorHeight;
@@ -168,6 +175,8 @@ namespace Pianeta.Ui {
                 CanVideo = false;
                 zwo = null;
                 svb = null;
+                poa = null;
+                toup = null;
                 UpdateFastPath(null);
                 return;
             }
@@ -193,13 +202,30 @@ namespace Pianeta.Ui {
             minExposureMs = expMinSeconds > 0 ? Math.Max(0.001, expMinSeconds * 1000) : 0.01;
 
             CameraName = camera.Name;
-            zwo = ZwoCamera.TryFind(camera.Name, out string why);
+            // 1.15.0 : famille ToupTek d'abord. Elle se reconnaît au pilote de NINA lui-même ; les recherches ZWO, SVBony et
+            // Player One se font dans le SDK, où « la seule caméra ouverte » pourrait être une caméra de guidage.
+            // Caméra de cette famille dont la voie rapide reste fermée (whyToup) : les autres SDK ne sont pas interrogés.
+            string whyToup = null;
+            toup = null;
+            try { toup = ToupCamera.TryFind(camera, out whyToup); } catch (Exception ex) { Logger.Error(ex); whyToup = null; }
+            zwo = null;
             svb = null;
-            if (zwo == null) {
+            poa = null;
+            string why = toup == null ? whyToup : null;
+            if (toup == null && whyToup == null) zwo = ZwoCamera.TryFind(camera.Name, out why);
+            if (toup == null && whyToup == null && zwo == null) {
                 svb = SvbCamera.TryFind(camera.Name, out string whySvb);
-                if (svb == null) why = NativeLibraries.FindLoadedModule(SvbSdk.DllFile) != null ? whySvb
-                                     : NativeLibraries.FindLoadedModule(Pianeta.Core.Zwo.AsiSdk.DllFile) != null ? why
-                                     : "pilote ZWO ou SVBony non chargé par NINA (caméra d'une autre marque ?)";
+                string whyPoa = null;
+                if (svb == null) poa = PoaCamera.TryFind(camera.Name, out whyPoa);
+                if (svb == null && poa == null) {
+                    // 1.13.0 : NINA charge souvent plusieurs SDK au démarrage : raison donnée pour chacun de ceux qui sont chargés
+                    var reasons = new List<string>();
+                    if (NativeLibraries.FindLoadedModule(Pianeta.Core.Zwo.AsiSdk.DllFile) != null) reasons.Add(why);
+                    if (NativeLibraries.FindLoadedModule(SvbSdk.DllFile) != null) reasons.Add(whySvb);
+                    if (PoaSdk.LoadedDll() != null) reasons.Add(whyPoa);
+                    why = reasons.Count == 0 ? "caméra d'une marque sans voie rapide (voies rapides : ZWO, SVBony, Player One, famille ToupTek)"
+                                             : string.Join(" ; ", reasons);
+                }
             }
             UpdateFastPath(why);
             CameraDetails = string.Format(Fr, "{0} × {1} px · pixels {2:0.##} µm · {3} bits · {4}\nZone (ROI) : {5} · vidéo du pilote : {6} · binning jusqu'à {7}×{7}",
@@ -299,7 +325,8 @@ namespace Pianeta.Ui {
         public bool HasHighSpeed { get => hasHighSpeed; private set { if (SetField(ref hasHighSpeed, value)) RaisePropertyChanged(nameof(HighSpeedLabel)); } }
 
         /// <summary>ZWO : convertisseur 10 bits rapide ; SVBony : vitesse de lecture du capteur (haute ou moyenne).</summary>
-        public string HighSpeedLabel => svb != null ? "Vitesse de lecture haute (sinon moyenne)" : "Haute vitesse (convertisseur 10 bits)";
+        public string HighSpeedLabel => toup != null ? "Vitesse de lecture maximale (sinon celle de NINA)"
+                                      : svb != null ? "Vitesse de lecture haute (sinon moyenne)" : "Haute vitesse (convertisseur 10 bits)";
 
         private bool highSpeed = true;
         public bool HighSpeed {
@@ -331,7 +358,37 @@ namespace Pianeta.Ui {
 
         /// <summary>Met à jour l'état de la voie rapide après la lecture de la caméra.</summary>
         private void UpdateFastPath(string reason) {
-            FastPathAvailable = zwo != null || svb != null;
+            FastPathAvailable = HasFastCamera;
+            if (toup != null) {
+                // 1.15.0 : ni gamma ni bande passante en % dans ce SDK ; « vitesse » de lecture 0…max (put_Speed), la case
+                // « haute vitesse » choisit la vitesse maximale, sinon celle réglée dans NINA (Limite USB de l'onglet Caméra)
+                FastPathText = string.Format(Fr, "SDK {0} (famille ToupTek) en mode vidéo (à l'essai) · {1} bits{2}", toup.Brand,
+                    toup.NativeBits, string.IsNullOrEmpty(toup.SdkVersion) ? "" : " · SDK " + toup.SdkVersion);
+                HasHighSpeed = toup.MaxSpeed > 0;
+                RaisePropertyChanged(nameof(HighSpeedLabel));
+                HasBandwidth = false;
+                HasCameraGamma = false;
+                return;
+            }
+            if (poa != null) {
+                // 1.13.0 : ni haute vitesse ni gamma dans le SDK Player One ; bande passante USB en % (POA_USB_BANDWIDTH_LIMIT)
+                FastPathText = string.Format(Fr, "SDK Player One en mode vidéo (à l'essai) · caméra n° {0} · {1}{2}", poa.Id,
+                    poa.IsUsb3 ? "USB 3" : "USB 2", string.IsNullOrEmpty(poa.SdkVersion) ? "" : " · SDK " + poa.SdkVersion);
+                HasHighSpeed = false;
+                HasCameraGamma = false;
+                HasBandwidth = poa.Caps.TryGetValue(PoaConfig.UsbBandwidthLimit, out var pb) && pb.IsWritable == PoaBool.True &&
+                               pb.ValueType == PoaValueType.Int && pb.MaxValue.IntValue > pb.MinValue.IntValue;
+                if (HasBandwidth) {
+                    BandwidthMin = pb.MinValue.IntValue;
+                    BandwidthMax = pb.MaxValue.IntValue;
+                    // première utilisation : la valeur actuelle de la caméra
+                    if (usbBandwidth < 0) usbBandwidth = poa.ReadInt(PoaConfig.UsbBandwidthLimit) ?? pb.DefaultValue.IntValue;
+                    usbBandwidth = Clamp(usbBandwidth, BandwidthMin, BandwidthMax);
+                    RaisePropertyChanged(nameof(UsbBandwidth));
+                    RaisePropertyChanged(nameof(UsbBandwidthText));
+                }
+                return;
+            }
             if (svb != null) {
                 FastPathText = string.Format(Fr, "SDK SVBony en mode vidéo · caméra n° {0} · {1}{2}", svb.Id,
                     string.IsNullOrEmpty(svb.Info.PortType) ? "port inconnu" : svb.Info.PortType,
@@ -660,13 +717,20 @@ namespace Pianeta.Ui {
                 StatusText = "NINA utilise la caméra (séquence, mise au point, astrométrie…). Attends la fin ou arrête-la, puis relance l'aperçu.";
                 return;
             }
-            bool fast = UseFastPath && (zwo != null || svb != null);
+            bool fast = UseFastPath && HasFastCamera;
             Func<bool> busy = () => NinaCamera.NinaIsExposing(mediator);
             var e = !fast ? new PreviewEngine(camera)
-                  : zwo != null ? new ZwoVideoEngine(zwo, busy) : (IPreviewEngine)new SvbVideoEngine(svb, busy);
-            StartEngine(e, fast ? string.Format("Vidéo en cours (voie rapide {0}). Ne lance pas de séquence NINA pendant la vidéo.", zwo != null ? "ZWO" : "SVBony")
+                  : toup != null ? new ToupVideoEngine(toup, busy)
+                  : zwo != null ? new ZwoVideoEngine(zwo, busy)
+                  : svb != null ? new SvbVideoEngine(svb, busy)
+                  : (IPreviewEngine)new PoaVideoEngine(poa, busy);
+            StartEngine(e, fast ? string.Format("Vidéo en cours (voie rapide {0}). Ne lance pas de séquence NINA pendant la vidéo.",
+                                                toup != null ? toup.Brand : zwo != null ? "ZWO" : svb != null ? "SVBony" : "Player One")
                                 : "Aperçu en cours (voie NINA). Ne lance pas de séquence NINA pendant l'aperçu.");
         }
+
+        /// <summary>Voie rapide d'un fabricant (vidéo du SDK), par opposition à la voie NINA et au simulateur.</summary>
+        private static bool IsFastEngine(IPreviewEngine e) => e is ZwoVideoEngine || e is SvbVideoEngine || e is PoaVideoEngine || e is ToupVideoEngine;
 
         private void StartEngine(IPreviewEngine e, string status) {
             engine = e;
@@ -734,7 +798,9 @@ namespace Pianeta.Ui {
                 RenderedFrame r = null;
                 FrameStats st = null;
                 try {
-                    r = FrameRenderer.Render(frame, pattern, stretch, gamma, saturation, gains != null ? bayer : BayerPattern.None, gains, strong);
+                    // 1.14.0 : blanc de l'étirement automatique lissé d'une image à l'autre (une étoile au point presque dans un
+                    // seul pixel faisait clignoter le fond) ; une seule image est rendue à la fois (drapeau « rendering »)
+                    r = FrameRenderer.Render(frame, pattern, stretch, gamma, saturation, gains != null ? bayer : BayerPattern.None, gains, strong, stretchMemory);
                     st = FrameStats.Compute(frame, zone);
                     if (st != null) latestStats = st;
                     var an = FrameAnalysis.Compute(frame, bayer, zone);
@@ -749,6 +815,8 @@ namespace Pianeta.Ui {
                 }));
             });
         }
+
+        private readonly StretchMemory stretchMemory = new StretchMemory();
 
         private void Show(RenderedFrame r, BayerPattern pattern) {
             var format = r.Color ? PixelFormats.Bgr24 : PixelFormats.Gray8;
@@ -865,7 +933,7 @@ namespace Pianeta.Ui {
                 PianetaSettings.FileFormat = value == FormatAvi ? "AVI" : "SER";
                 RaisePropertyChanged(nameof(FileFormatHint));
                 if (value == FormatAvi) {
-                    if ((zwo == null && svb == null) || !UseFastPath) {
+                    if (!HasFastCamera || !UseFastPath) {
                         RecordNotice = "AVI : 8 bits seulement, donc voie rapide en 8 bits (RAW8). Avec la voie NINA, enregistrer en SER.";
                     } else if (selectedFormat != Format8) {
                         SelectedFormat = Format8;
@@ -1096,7 +1164,7 @@ namespace Pianeta.Ui {
             var st = e.GetStats();
             if (st.Width <= 0 || st.Height <= 0) { StatusText = "Attends la première image avant d'enregistrer."; return; }
 
-            bool fast = e is ZwoVideoEngine || e is SvbVideoEngine;
+            bool fast = IsFastEngine(e);
             recordDepth = fast ? (SelectedFormat == Format16 ? 16 : 8) : 16;
             recordWidth = st.Width;
             recordHeight = st.Height;
@@ -1597,7 +1665,7 @@ namespace Pianeta.Ui {
         private async Task<AutoMeasure> MeasureAsync(CancellationToken ct, long afterIndex) {
             double exp = exposureMs;
             int g = CanSetGain ? (int)Math.Round(Gain) : -1;
-            int settle = engine is ZwoVideoEngine || engine is SvbVideoEngine ? 6 : 2;
+            int settle = IsFastEngine(engine) ? 6 : 2;
             var samples = new List<FrameStats>();
             long lastIndex = afterIndex;
             var clock = Stopwatch.StartNew();
@@ -1647,7 +1715,9 @@ namespace Pianeta.Ui {
             sb.AppendLine($"Voie rapide : {FastPathText}");
             if (zwo != null) sb.AppendLine($"Réglages du SDK : {zwo.ControlsSummary}");
             if (svb != null) sb.AppendLine($"Réglages du SDK SVBony {svb.SdkVersion} : {svb.ControlsSummary}");
-            if (zwo != null || svb != null) {
+            if (poa != null) sb.AppendLine($"Réglages du SDK Player One {poa.SdkVersion} ({poa.DllFile}) : {poa.ControlsSummary}");
+            if (toup != null) sb.AppendLine($"Caméra de la famille ToupTek : {toup.Describe()}");
+            if (HasFastCamera) {
                 sb.AppendLine(string.Format(Fr, "Format {0} · haute vitesse {1} · bande passante USB {2}",
                     SelectedFormat, HasHighSpeed ? (HighSpeed ? "oui" : "non") : "—", HasBandwidth ? UsbBandwidthText : "—"));
             }

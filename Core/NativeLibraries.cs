@@ -8,7 +8,7 @@ using System.Threading;
 namespace Pianeta.Core {
 
     /// <summary>
-    /// Les SDK des fabricants (ZWO, puis SVBony) sont déjà chargés par NINA quand la caméra est connectée.
+    /// Les SDK des fabricants (ZWO, puis SVBony, Player One en 1.13.0) sont déjà chargés par NINA quand la caméra est connectée.
     /// Pianeta réutilise exactement la même DLL, donc la même caméra ouverte : pas de seconde connexion.
     /// </summary>
     internal static class NativeLibraries {
@@ -30,10 +30,19 @@ namespace Pianeta.Core {
         private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, IntPtr> resolved =
             new System.Collections.Concurrent.ConcurrentDictionary<string, IntPtr>(StringComparer.OrdinalIgnoreCase);
 
+        // 1.13.0 : autres noms de la même DLL selon la version du SDK (Player One : PlayerOneCamera_x64.dll dans les anciens SDK)
+        private static readonly System.Collections.Generic.Dictionary<string, string[]> Aliases =
+            new System.Collections.Generic.Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase) {
+                ["PlayerOneCamera.dll"] = new[] { "PlayerOneCamera_x64.dll" }
+            };
+
         private static IntPtr Resolve(string name, Assembly assembly, DllImportSearchPath? searchPath) {
             string file = name.EndsWith(".dll", StringComparison.OrdinalIgnoreCase) ? name : name + ".dll";
             if (resolved.TryGetValue(file, out IntPtr known)) return known;
             string path = FindLoadedModule(file);
+            if (path == null && Aliases.TryGetValue(file, out var others)) {
+                foreach (var other in others) { path = FindLoadedModule(other); if (path != null) break; }
+            }
             if (path != null && NativeLibrary.TryLoad(path, out IntPtr handle)) {
                 if (resolved.TryAdd(file, handle)) Logger.Info($"Pianeta : {file} réutilisée depuis {path}");
                 return handle;

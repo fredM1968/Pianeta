@@ -56,6 +56,19 @@ namespace Pianeta.Core.Collimation {
             return null;
         }
 
+        /// <summary>1.14.0 : deux vis poussent l'étoile à moins de 70° l'une de l'autre (cran partiel, mauvaise vis) : calibration à refaire.</summary>
+        public bool SameDirection {
+            get {
+                if (!Valid) return false;
+                for (int i = 0; i < 3; i++) {
+                    int j = (i + 1) % 3;
+                    double cos = (Vx[i] * Vx[j] + Vy[i] * Vy[j]) / (Length(i) * Length(j));
+                    if (Math.Acos(Math.Max(-1, Math.Min(1, cos))) * 180 / Math.PI < 70) return true;
+                }
+                return false;
+            }
+        }
+
         public static string Name(int i) => i == 0 ? "A" : i == 1 ? "B" : "C";
     }
 

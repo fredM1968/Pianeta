@@ -1,4 +1,4 @@
-﻿# Pianeta 1.12.0
+﻿# Pianeta 1.15.0
 
 Plugin pour NINA 3.2 : acquisition planétaire et lunaire, dans l'esprit de FireCapture, empilement et traitement des
 vidéos, collimation assistée des Schmidt-Cassegrain. Le mode d'emploi complet est dans le manuel (`Pianeta – Manuel utilisateur.pdf`, installé avec le
@@ -6,7 +6,7 @@ plugin).
 
 ## Ce que fait Pianeta
 
-- **Acquisition** : vidéo de la caméra de NINA, rapide pour les ZWO et les SVBony ; zone (ROI), binning, 8 ou 16 bits,
+- **Acquisition** : vidéo de la caméra de NINA, rapide pour les ZWO, les SVBony, les Player One et la famille ToupTek (Altair…) ; zone (ROI), binning, 8 ou 16 bits,
   gain, pose ; enregistrement SER ou AVI avec un compte rendu au format de FireCapture (lu par AutoStakkert), et
   plusieurs vidéos à la suite, avec une pause entre deux si besoin (« Récurrence », nouveau en 1.7.2) ;
   histogramme et réglage automatique Planète ou Lune ; profils par objet ; netteté pour la mise au point avec le moteur
@@ -49,6 +49,24 @@ plugin).
 - **Recadrage** (nouveau en 1.11.4), fenêtre Traitement, rubrique « Recadrage » : cadre de la taille voulue (ou ajusté
   à l'objet), centré sur la planète, glissé à la souris sur l'image ; seule l'image enregistrée est recadrée. Un calcul
   qui dure plus de 0,3 s (déconvolution) affiche « Traitement en cours… » sur l'image.
+- **Collimation des Newton** (nouveau en 1.14.0, à l'essai) : rubrique « Télescope » de l'onglet Collimation, type de
+  tube Schmidt-Cassegrain ou Newton. Sur un Newton, Pianeta guide le réglage fin du primaire par ses trois vis de
+  collimation, à l'arrière, avec la même méthode (donut, vis à tourner, recentrage par la monture) ; le secondaire se
+  règle avant, au laser ou au Cheshire. L'assistant commence par rappeler de desserrer les vis de blocage et finit par
+  les faire resserrer, puis vérifie la collimation. Calibration des vis et effet appris sont gardés pour chaque tube ;
+  effet de départ calculé d'après le diamètre et le F/D. Simulateur : Newton 200/1000 PDS (obstruction 0,29, araignée
+  de 4 branches de 0,5 mm). La mesure au foyer et le masque tri-Bahtinov restent calés pour un SCT.
+- **Voie rapide de la famille ToupTek** (nouveau en 1.15.0, à l'essai) : Altair, ToupTek, Omegon, RisingCam, OGMA,
+  MallinCam et les SVBony récentes que NINA pilote avec le même SDK. NINA n'a pas de vue en direct pour ces caméras :
+  la voie NINA enchaîne des poses. Pianeta reprend l'objet SDK que NINA a ouvert (sans rouvrir la caméra), le passe
+  en vidéo continue, puis rend tout à NINA à l'arrêt (mode déclenché, profondeur, binning, zone, gain, vitesse).
+  Gain, pose et vitesse de lecture à chaud (case « Vitesse de lecture maximale », sinon celle réglée dans NINA) ;
+  zone, binning et 8 ou 16 bits. Écrite sans caméra sous la main : en cas de souci, décocher « Voie rapide » et
+  envoyer le journal de NINA (lignes « Pianeta : … »).
+- **Voie rapide Player One** (nouveau en 1.13.0, à l'essai) : les caméras Player One connectées avec le pilote Player One
+  de NINA (pas en ASCOM) sont lues en vidéo par leur SDK, comme les ZWO et les SVBony : gain, pose et bande passante USB à
+  chaud, zone, binning et 8 ou 16 bits. Écrite sans caméra sous la main : en cas de souci, décocher « Voie rapide » dans
+  la rubrique Voie de capture (retour à la voie NINA) et envoyer le journal de NINA.
 - **Fenêtre de lancement** (nouveau en 1.12.0) : le panneau Pianeta de NINA n'a plus qu'une tuile, « Ouvrir
   Pianeta ». Elle ouvre, juste dessous, une petite fenêtre à quatre tuiles : Acquisition / Collimation, Empilement,
   Dérotation et Traitement. Un clic sur l'une d'elles referme la petite fenêtre et ouvre la fenêtre choisie (ou la
@@ -57,7 +75,7 @@ plugin).
   ×3, l'image est recalculée à la résolution de l'écran (noyau de Lanczos) au lieu d'être adoucie par l'interpolation
   bilinéaire de Windows, ou crénelée quand elle est réduite ; à partir de ×3, on voit les pixels. Le grandissement
   affiché en bas à gauche est le vrai : pixels de l'écran par pixel de l'image, mise à l'échelle de Windows comprise.
-- **Collimation** : coma mesurée avec sa marge d'erreur sur une étoile défocalisée, au foyer avec une Barlow ou au masque
+- **Collimation** des Schmidt-Cassegrain et (à l'essai) des Newton : coma mesurée avec sa marge d'erreur sur une étoile défocalisée, au foyer avec une Barlow ou au masque
   tri-Bahtinov ; collimation guidée (vis à tourner, cible sur l'image, bip et voix) ; recentrage par la monture,
   défocalisation et mise au point par le moteur ; assistant complet ; choix et pointage de l'étoile de collimation ;
   simulateur d'étoile pour apprendre de jour.
@@ -67,8 +85,8 @@ plugin).
 ## Ce qu'il faut
 
 - NINA 3.2 ou plus récent, sous Windows.
-- Une caméra connectée dans NINA (Équipement › Caméra). Les ZWO et les SVBony passent par la **voie rapide** : Pianeta
-  réutilise le pilote déjà chargé par NINA en mode vidéo (128 images/s en 640 × 480 avec une ASI224MC sur USB 3). Les
+- Une caméra connectée dans NINA (Équipement › Caméra). Les ZWO, les SVBony, les Player One (à l'essai) et la famille
+  ToupTek (Altair, ToupTek, Omegon, RisingCam, OGMA, MallinCam ; à l'essai) passent par la **voie rapide** : Pianeta réutilise le pilote déjà chargé par NINA en mode vidéo (128 images/s en 640 × 480 avec une ASI224MC sur USB 3). Les
   autres marques passent par la voie NINA, en poses enchaînées, nettement plus lente (une dizaine d'images/s).
 - Facultatif, mais utile :
   - **monture** connectée dans NINA : centrage de l'étoile, suivi de la planète, pointage des étoiles de collimation ;
@@ -133,8 +151,8 @@ problème, avec la version de Pianeta (Options › Plugins). Le manuel a un tabl
 - Étoiles de collimation : liste tirée de la base HYG v4.1 de David Nash (astronexus/HYG-Database), d'après le catalogue
   Hipparcos de l'ESA, licence CC BY-SA 4.0 ; la liste dérivée (`Core/Collimation/CollimationStars.cs`) est sous la même
   licence.
-- Pilotes des caméras ZWO (ASICamera2) et SVBony (SVBCameraSDK) : ceux que NINA installe et charge ; Pianeta n'en
-  distribue aucun.
+- Pilotes des caméras ZWO (ASICamera2), SVBony (SVBCameraSDK), Player One (PlayerOneCamera) et de la famille ToupTek
+  (altaircam, toupcam…) : ceux que NINA installe et charge ; Pianeta n'en distribue aucun.
 - Formats : SER (Grischa Hahn), AVI et AVI 2.0 OpenDML ; compte rendu compatible avec celui de FireCapture (Torsten
   Edelmann), pour AutoStakkert.
 

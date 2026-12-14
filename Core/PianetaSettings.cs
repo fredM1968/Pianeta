@@ -164,6 +164,22 @@ namespace Pianeta.Core {
         /// <summary>Seuil de coma W131 (λ) en dessous duquel la collimation est terminée.</summary>
         public static double CollimThreshold { get => GetD(nameof(CollimThreshold), 0.10); set => SetD(nameof(CollimThreshold), value); }
 
+        // --- 1.14.0 : mode Newton de la collimation ---
+
+        /// <summary>Tube réglé par la collimation : « SCT » (vis du secondaire) ou « Newton » (vis du primaire).</summary>
+        public static string CollimTube { get => GetS(nameof(CollimTube), "SCT"); set => SetS(nameof(CollimTube), value); }
+
+        public static bool CollimNewton => CollimTube == "Newton";
+
+        /// <summary>Calibration des vis du primaire d'un Newton (même format que ScrewCalibration, gardée à part).</summary>
+        public static string ScrewCalibrationNewton { get => GetS(nameof(ScrewCalibrationNewton), ""); set => SetS(nameof(ScrewCalibrationNewton), value); }
+
+        /// <summary>Positions des vis du primaire, tube vu de l'arrière (heures).</summary>
+        public static string ScrewPositionsNewton { get => GetS(nameof(ScrewPositionsNewton), "12;4;8"); set => SetS(nameof(ScrewPositionsNewton), value); }
+
+        /// <summary>Effet d'un déplacement appris sur le Newton (µm/″) ; négatif : pas encore appris (valeur de départ d'après D et F/D).</summary>
+        public static double CollimGainNewton { get => GetD(nameof(CollimGainNewton), -1); set => SetD(nameof(CollimGainNewton), value); }
+
         public static bool GuideSound { get => GetB(nameof(GuideSound), true); set => SetB(nameof(GuideSound), value); }
 
         public static bool GuideVoice { get => GetB(nameof(GuideVoice), true); set => SetB(nameof(GuideVoice), value); }

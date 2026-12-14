@@ -155,8 +155,9 @@ namespace Pianeta.Ui {
         }
 
         public string GainText {
-            get => PianetaSettings.CollimGain.ToString("0.####", Fr);
-            set { if (TryParse(value, out double v)) PianetaSettings.CollimGain = Clamp(v, 0.0005, 0.05); RaisePropertyChanged(); }
+            get => CollimGainSetting.ToString(CollimGainSetting < 0.001 ? "0.######" : "0.####", Fr);
+            // 1.14.0 : borne basse abaissée (Newton à F/5 : environ 0,0006 µm/″)
+            set { if (TryParse(value, out double v)) CollimGainSetting = Clamp(v, 0.00005, 0.05); RaisePropertyChanged(); RaisePropertyChanged(nameof(TubeInfoText)); }
         }
 
         private double[] screwClock = { 12, 4, 8 };
@@ -168,7 +169,7 @@ namespace Pianeta.Ui {
                 foreach (var p in parts) if (TryParseAny(p, out double v)) vals.Add(((v % 12) + 12) % 12);
                 if (vals.Count == 3) {
                     screwClock = vals.Select(v => v < 0.5 ? v + 12 : v).ToArray();
-                    PianetaSettings.ScrewPositions = string.Join(";", screwClock.Select(v => v.ToString(CultureInfo.InvariantCulture)));
+                    ScrewPositionsSetting = string.Join(";", screwClock.Select(v => v.ToString(CultureInfo.InvariantCulture)));
                     UpdateScrewMarks(-1);
                 }
                 RaisePropertyChanged();
@@ -236,8 +237,10 @@ namespace Pianeta.Ui {
         #endregion
 
         private void InitGuide() {
-            calibration = ScrewCalibration.Parse(PianetaSettings.ScrewCalibration);
-            var parts = PianetaSettings.ScrewPositions.Split(';');
+            // 1.14.0 : calibration et positions des vis du tube choisi (SCT ou Newton), simulateur du même tube
+            if (IsNewton) simSettings.ApplyTube(true);
+            calibration = ScrewCalibration.Parse(ScrewCalibrationSetting);
+            var parts = ScrewPositionsSetting.Split(';');
             if (parts.Length == 3 && parts.All(p => double.TryParse(p, NumberStyles.Float, CultureInfo.InvariantCulture, out _)))
                 screwClock = parts.Select(p => double.Parse(p, CultureInfo.InvariantCulture)).ToArray();
             sound.Enabled = guideSoundOn;
@@ -404,12 +407,17 @@ namespace Pianeta.Ui {
             double scale = ArcsecPerSensorPx(sim);
             // Apprentissage : effet réel du déplacement précédent
             if (hasBefore) {
-                double g0 = PianetaSettings.CollimGain;
+                double g0 = CollimGainSetting;
                 double g = CollimationMath.UpdateGain(g0, scale, beforeX, beforeY, cx, cy, moveX, moveY, out double observed);
-                if (!double.IsNaN(observed)) {
-                    PianetaSettings.CollimGain = g;
+                if (!double.IsNaN(observed) && observed > 0) {
+                    CollimGainSetting = g;
                     RaisePropertyChanged(nameof(GainText));
-                    GuideInfo = string.Format(Fr, "Effet mesuré du déplacement : {0:0.####} µm de coma par seconde d'arc (retenu : {1:0.####}).", observed, g);
+                    RaisePropertyChanged(nameof(TubeInfoText));
+                    GuideInfo = string.Format(Fr, "Effet mesuré du déplacement : {0:0.######} µm de coma par seconde d'arc (retenu : {1:0.######}).", observed, g);
+                } else if (!double.IsNaN(observed) &&
+                           w131 > Math.Sqrt(beforeX * beforeX + beforeY * beforeY) / lamUm + 2 * (double.IsNaN(sw131) ? 0 : sw131)) {
+                    // 1.14.0 : la coma a nettement augmenté après le déplacement demandé (vis ou sens de rotation inversé ?)
+                    GuideInfo = "Attention : la coma n'a pas baissé dans le sens prévu. Vérifie que la bonne vis a été tournée, dans le bon sens ; refais la calibration des vis si cela se répète.";
                 }
             }
             hasBefore = false;
@@ -454,8 +462,10 @@ namespace Pianeta.Ui {
                     ? string.Format(Fr, "Coma au masque {0:0.000} ± {1:0.000} λ, sous le seuil de {2:0.###} λ (itération {3}{4}). Retire le masque.",
                         w131, double.IsNaN(sw131) ? 0 : sw131, threshold, iteration, avg)
                     : string.Format(Fr,
-                        "Coma {0:0.000} ± {1:0.000} λ, sous le seuil de {2:0.###} λ (itération {3}{4}). Étape suivante conseillée : donut plus petit (60 px), ou contrôle au foyer avec une Barlow.",
-                        w131, double.IsNaN(sw131) ? 0 : sw131, threshold, iteration, avg);
+                        "Coma {0:0.000} ± {1:0.000} λ, sous le seuil de {2:0.###} λ (itération {3}{4}). {5}",
+                        w131, double.IsNaN(sw131) ? 0 : sw131, threshold, iteration, avg,
+                        IsNewton ? "Étape suivante conseillée : donut plus petit (60 px), puis resserrer doucement les vis de blocage du primaire et refaire une mesure."
+                                 : "Étape suivante conseillée : donut plus petit (60 px), ou contrôle au foyer avec une Barlow.");
                 RaisePropertyChanged(nameof(FocusGuideButtonText));
                 RaisePropertyChanged(nameof(MaskGuideButtonText));
                 sound.Reached();
@@ -469,17 +479,35 @@ namespace Pianeta.Ui {
                 StopGuide("Échelle inconnue : renseigne la focale du télescope dans le profil NINA (ou le F/D effectif).");
                 return;
             }
-            plan = CollimationMath.Plan(cx, cy, w131, sw131, PianetaSettings.CollimGain, scale,
+            plan = CollimationMath.Plan(cx, cy, w131, sw131, CollimGainSetting, scale,
                 PianetaSettings.CollimAggressiveness / 100.0, calibration);
+            // 1.14.0 : déplacement borné à 40 % du petit côté de l'image, pour que la cible reste visible (un Newton rapide
+            // mal réglé demanderait plus que le capteur) ; le reste est corrigé aux itérations suivantes
+            string capped = "";
+            planNote = "";
+            var lf = lastFrame;
+            if (lf != null && plan.MoveLength > 0) {
+                double maxMove = 0.4 * Math.Min(lf.Width, lf.Height) * Math.Max(1, lf.Binning);
+                if (maxMove > 20 && plan.MoveLength > maxMove) {
+                    double k = maxMove / plan.MoveLength;
+                    capped = string.Format(Fr, " Déplacement limité à {0:0} px pour garder la cible dans l'image.", maxMove);
+                    // la ligne d'information est remplacée par « Encore … px » pendant le réglage : le message va dans le détail
+                    planNote = string.Format(Fr, "Déplacement limité à {0:0} px (sur {1:0}) pour garder la cible dans l'image ; la suite à l'itération suivante.",
+                                             maxMove, plan.MoveLength);
+                    plan.MoveX *= k;
+                    plan.MoveY *= k;
+                    foreach (var st in plan.Steps) { st.Dx *= k; st.Dy *= k; st.Steps *= k; }
+                }
+            }
             beforeX = cx; beforeY = cy;
             var pos = CurrentPos();
             if (pos == null) { StopGuide("Étoile introuvable pour le suivi : vérifie qu'elle est visible en entier."); return; }
             adjustStart = pos.Value;
             stepStart = pos.Value;
             stepIndex = 0;
-            GuideInfo = string.Format(Fr, "Coma {0:0.000} ± {1:0.000} λ{6}, {2} vers {3:0.#} h : déplacement voulu de l'étoile {4:0} px ({5:0.#}″).",
+            GuideInfo = string.Format(Fr, "Coma {0:0.000} ± {1:0.000} λ{6}, {2} vers {3:0.#} h : déplacement voulu de l'étoile {4:0} px ({5:0.#}″).{7}",
                 w131, double.IsNaN(sw131) ? 0 : sw131, guideSource != GuideSource.Donut ? "aigrette" : "côté épais", plan.ThickClock, plan.MoveLength, plan.MoveLength * scale,
-                avg.Length > 0 ? " (" + avg.Substring(2) + ")" : "");
+                avg.Length > 0 ? " (" + avg.Substring(2) + ")" : "", capped);
             EnterAdjustStep();
         }
 
@@ -514,6 +542,7 @@ namespace Pianeta.Ui {
                     CollimationMath.TurnsText(step.Steps * turnsRatio * ScrewCalibration.StepTurns));
                 Say($"{name}, serrer.");
                 UpdateScrewMarks(step.Screw);
+                if (planNote.Length > 0) GuideDetail += " " + planNote;
             } else {
                 GuideTitle = "Amène l'étoile dans le cercle";
                 GuideDetail = string.Format(Fr,
@@ -521,8 +550,11 @@ namespace Pianeta.Ui {
                     plan.ThickClock, guideSource != GuideSource.Donut ? "côté de l'aigrette" : "côté épais du donut");
                 Say("Amène l'étoile dans le cercle.");
                 UpdateScrewMarks(-1);
+                if (planNote.Length > 0) GuideDetail += " " + planNote;
             }
         }
+
+        private string planNote = "";
 
         private string ScrewName(int i) => string.Format(Fr, "Vis {0} ({1:0.#} h)", ScrewCalibration.Name(i), screwClock[i]);
 
@@ -568,7 +600,7 @@ namespace Pianeta.Ui {
         private void RecenterDone() {
             sound.Reached();
             if (recenterThenMeasure) StartGuideMeasure();
-            else StopGuide(CalibrationText + " Tu peux démarrer la collimation guidée.");
+            else StopGuide(calibNote + CalibrationText + " Tu peux démarrer la collimation guidée.");
         }
 
         #endregion
@@ -642,9 +674,15 @@ namespace Pianeta.Ui {
                 case GuideState.CalibScrew: {
                     double dist = Dist(p, refPos);
                     double diam = spots.Count > 0 ? spots[spots.Count - 1].Diameter : 50;
-                    if (dist > Math.Max(8, 0.1 * diam)) calibMoved = true;
-                    GuideInfo = string.Format(Fr, "Déplacement de l'étoile : {0:0} px{1}", dist, calibMoved ? " — attends qu'elle s'immobilise" : "");
-                    if (calibMoved && StableFor(1.5)) {
+                    // 1.14.0 : un cran partiel (vis tournée peu à peu, pause en route) ne doit pas passer pour le cran entier :
+                    // déplacement minimal attendu (vis B et C : 40 % de celui de A ; Newton : 30 % de l'effet calculé), et 2,5 s
+                    // d'immobilité au lieu de 1,5 s
+                    double minMove = Math.Max(Math.Max(8, 0.1 * diam), CalibMinMovePx());
+                    if (dist > minMove) calibMoved = true;
+                    GuideInfo = string.Format(Fr, "Déplacement de l'étoile : {0:0} px{1}", dist,
+                        calibMoved ? " — attends qu'elle s'immobilise"
+                        : dist > Math.Max(8, 0.1 * diam) ? string.Format(Fr, " — continue : 1/16 de tour devrait la pousser d'au moins {0:0} px", minMove) : "");
+                    if (calibMoved && StableFor(2.5)) {
                         calibrating.Vx[calibIndex] = p.X - refPos.X;
                         calibrating.Vy[calibIndex] = p.Y - refPos.Y;
                         sound.Reached();
@@ -684,13 +722,29 @@ namespace Pianeta.Ui {
         private static double Dist((double X, double Y) a, (double X, double Y) b) =>
             Math.Sqrt((a.X - b.X) * (a.X - b.X) + (a.Y - b.Y) * (a.Y - b.Y));
 
+        /// <summary>
+        /// 1.14.0 : déplacement minimal (px du capteur) pour accepter le cran de calibration de la vis en cours. Vis B et C : 40 %
+        /// de celui de la vis A. Newton, vis A : 30 % de l'effet calculé de 1/16 de tour (vis au pas de 1 mm à 0,45 D du centre,
+        /// trois points : l'étoile tourne de 2,96 h / D, soit 0,185 mm / D radian ; environ 190″ pour 200 mm).
+        /// </summary>
+        private double CalibMinMovePx() {
+            if (calibIndex > 0 && calibrating != null) return 0.4 * calibrating.Length(0);
+            if (!IsNewton) return 0;
+            var (d, _, _) = NewtonOptics();
+            double scale = ArcsecPerSensorPx((engine as SimulatorEngine)?.Settings);
+            if (!(d > 0) || !(scale > 0)) return 0;
+            return 0.3 * (0.185 / d * 206265) / scale;
+        }
+
         private void EnterCalibScrew() {
             guideState = GuideState.CalibScrew;
             calibMoved = false;
             stableSince = 0;
             string name = ScrewName(calibIndex);
             GuideTitle = $"{name} : serrer d'environ 1/16 de tour";
-            GuideDetail = "Puis lâche la vis : la mesure se fait quand l'étoile est immobile.";
+            GuideDetail = engine is SimulatorEngine
+                ? "D'un seul geste (simulateur : un clic sur la piste, côté droit), puis lâche : la mesure se fait quand l'étoile est immobile."
+                : "D'un seul geste, puis lâche la vis : la mesure se fait quand l'étoile est immobile.";
             Say($"{name}, serrer d'un seizième de tour.");
             UpdateScrewMarks(calibIndex);
         }
@@ -698,16 +752,24 @@ namespace Pianeta.Ui {
         private void FinishCalibration() {
             focusStale = true;   // trois vis serrées : le foyer a bougé
             string problem = calibrating.Check();
-            if (calibrating.Valid) {
+            // 1.14.0 : deux vis qui poussent l'étoile dans la même direction : calibration refusée (avant : gardée avec un
+            // simple avertissement, et la collimation guidée envoyait alors l'étoile à côté de la cible)
+            bool refused = calibrating.Valid && calibrating.SameDirection;
+            if (calibrating.Valid && !refused) {
                 calibration = calibrating;
-                PianetaSettings.ScrewCalibration = calibration.Serialize();
+                ScrewCalibrationSetting = calibration.Serialize();
             }
             UpdateCalibrationText();
-            if (problem != null) GuideInfo = "Attention : " + problem + ".";
-            Say("Calibration terminée. Recentre l'étoile.");
+            // le message reste affiché à la fin du recentrage (pendant le recentrage, la ligne d'information donne la distance)
+            calibNote = refused
+                ? "Calibration refusée : " + problem + ". L'ancienne calibration est gardée ; recommence en tournant chaque vis de 1/16 de tour d'un seul geste. "
+                : problem != null ? "Attention : " + problem + ". " : "";
+            Say(refused ? "Calibration refusée. Recentre l'étoile." : "Calibration terminée. Recentre l'étoile.");
             EnterRecenter(false);
-            GuideTitle = "Calibration terminée : recentre l'étoile";
+            GuideTitle = refused ? "Calibration refusée : recentre l'étoile" : "Calibration terminée : recentre l'étoile";
         }
+
+        private string calibNote = "";
 
         private void UpdateCalibrationText() {
             if (calibration == null || !calibration.Valid) { CalibrationText = "Vis non calibrées."; return; }

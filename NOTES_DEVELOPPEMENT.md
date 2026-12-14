@@ -3,6 +3,162 @@
 Journal des jalons, des choix techniques, des mesures de précision et des tests, du 19 au 23/11/2026. Le mode d'emploi
 est dans `LISEZMOI.md` et dans le manuel utilisateur ; la compilation et la diffusion sont décrites à la fin.
 
+Version 1.15.0 (05/12/2026), « voie rapide de la famille ToupTek » (à l'essai). Le possesseur du Newton qui testera la
+collimation a une caméra Altair ; demande de Fred : voie rapide Altair, et si possible ToupTek. Écrite sans caméra (Fred
+n'en a pas) : à valider par ce testeur.
+Lecture de NINA.Equipment 3.2.0.9001 (métadonnées et code IL, désassemblés en Python faute d'outil .NET) :
+- un seul pilote, ToupTekAlikeCamera, pour Altair, ToupTek, Omegon, RisingCam (Nncam), OGMA, MallinCam et des SVBony
+  récentes ; chaque marque a son adaptateur (AltairSDKWrapper…) derrière l'interface publique IToupTekAlikeCameraSDK
+  (put_Option, put_ExpoTime, put_ExpoAGain, put_ROI, put_Speed, PullImage(ushort[], bits, ref FrameInfo)…) ;
+- CanShowLiveView renvoie toujours faux : la voie NINA de Pianeta enchaînait donc des poses ;
+- connexion : OPTION_BITDEPTH = 1 (profondeur du capteur), OPTION_RAW = 1, pose automatique coupée, file de 2 images,
+  OPTION_TRIGGER = 1 (déclenchement logiciel), StartPullModeWithCallback(rappel de NINA) ; chaque pose : put_ROI (lignes
+  comptées depuis le bas : y = hauteur − y − h, tout pair, côtés ≥ 16), put_ExpoTime, Trigger(1) ; le rappel complète une
+  tâche, PullImage lit dans un tableau taillé d'après la zone (roiInfo) et le binning de NINA, puis OPTION_FLUSH = 2 ;
+  binning = OPTION_BINNING (n, ou 0x80 | n en moyenne) ; « Limite USB » = put_Speed (0 à MaxSpeed) ;
+- l'adaptateur relit son champ privé toupTekAlikeCallback à chaque événement : on peut remplacer le destinataire sans
+  arrêter le SDK ; une image annoncée alors que NINA n'attend rien est lue par NINA lui-même (tableau à sa taille) ;
+- les options passent d'une énumération à l'autre par leur nom (Enum.Parse) : toutes celles utilisées existent chez
+  les six marques.
+Nouveaux Core/Toup :
+- ToupCamera.cs : pilote retrouvé par réflexion (champ « sdk » de type IToupTekAlikeCameraSDK, au besoin derrière
+  l'enveloppe de NINA qui mémorise les réglages), champ du rappel, champ roiInfo, nativeBitDepth ; marque (Category),
+  version du SDK, gains, poses, vitesse maximale ; tout au journal.
+- ToupVideoEngine.cs : rappel de NINA remplacé (gardé), OPTION_FRAMERATE 0, puis OPTION_TRIGGER = 0 (vidéo continue) ;
+  chaque annonce d'image réveille la boucle, qui lit toutes les images en attente (8 au plus d'affilée ; un essai aussi
+  après un délai dépassé) ; zone, binning et profondeur : vidéo arrêtée (déclenché + file vidée), réglés, relancée ;
+  gain, pose et vitesse à chaud ; 8 bits = OPTION_BITDEPTH 0 si la caméra l'accepte (relu), sinon conversion par
+  Pianeta ; 16 bits décalés vers les poids forts (cadrage vérifié sur la première image non noire : bits de poids
+  faible tous nuls = déjà cadrés) ; capteur 8 bits en « 16 bits » : élargi pour le fichier ; images perdues =
+  OPTION_NUMBER_DROP_FRAME depuis le début de la vidéo ; erreur et débranchement transmis aussi au rappel de NINA.
+  Arrêt dans cet ordre : mode déclenché, attente de l'image en cours, file vidée (OPTION_FLUSH = 3 puis lectures),
+  profondeur 16 bits, binning, zone de NINA (roiInfo), cadence, gain et vitesse rétablis, file vidée à nouveau, rappel de
+  NINA remis. Sans cet ordre, une image de la vidéo lue par NINA dans un tableau plus petit écrirait hors du tableau.
+Fenêtre Acquisition : la famille ToupTek est cherchée d'abord, par le pilote de NINA (les autres recherches se font dans
+les SDK, où « la seule caméra ouverte » pourrait être une caméra de guidage) ; caméra de cette famille dont la voie reste
+fermée : raison affichée, autres SDK non interrogés. « SDK Altair (famille ToupTek) en mode vidéo (à l'essai) · 12 bits » ;
+case « Vitesse de lecture maximale (sinon celle de NINA) » ; pas de curseur USB ni de gamma. HasFastCamera remplace les
+tests marque par marque. LISEZMOI, descriptions et AvantInstallation.txt citent la famille ToupTek.
+Tests de Fred (06/12/2026, sans caméra de la famille ToupTek) : validés. 1 : compilation sans erreur ; 2 : ASI224MC,
+« SDK ZWO en mode vidéo », vidéo comme avant ; 3 : SV605CC, « SDK SVBony », idem ; 4 : caméra simulée de NINA, voie
+rapide « indisponible : caméra d'une marque sans voie rapide (…) » ; 5 : rapport « Pianeta 1.15.0 ».
+Correction (13/12/2026, erreur de compilation CS0102 vue par Fred) : dans ToupCamera, la méthode qui cherche le champ
+du rappel portait le même nom que le champ CallbackField ; renommée FindCallbackField.
+Puis 17 erreurs « l'argument doit être passé avec le mot clé out » : les paramètres de sortie de
+IToupTekAlikeCameraSDK (get_Option, get_Size, get_RawFormat, get_ExpoAGainRange, get_ExpTimeRange, get_ExpoAGain,
+get_Speed, PullImage) sont des « out » (mon désassembleur les affichait comme des ref). Conséquence sur la logique : une
+option relue après un échec n'est pas fiable ; la profondeur se déduit donc de la réponse de put_Option (refusée : la
+précédente reste, 16 bits au départ comme NINA), et la fin remet toujours OPTION_TRIGGER = 1 et OPTION_BITDEPTH = 1
+(réglages de NINA à la connexion), le binning lu seulement s'il est valable (sinon 1).
+Tests à faire par le possesseur de l'Altair : aperçu (cadence affichée, voie rapide puis voie NINA pour comparer), zones
+et binning, 8 et 16 bits (fichier SER relu dans l'empilement), gain et pose à chaud, enregistrement, puis une pose de NINA
+après l'arrêt (la caméra doit répondre normalement), et le journal de NINA.
+
+Version 1.14.0 (03/12/2026), « collimation des Newton (étape 1) » (à l'essai). Question de Fred : un mode Newton pour la
+collimation. Tube de la personne qui testera : Sky-Watcher 200/1000 PDS (F/5, secondaire de 58 mm soit ε = 0,29,
+araignée de 4 branches de 0,5 mm, primaire à 3 vis de collimation à ressort et 3 vis de blocage). Fred n'a pas de Newton :
+développement sur le simulateur, validation par cette personne.
+Physique retenue : basculer le primaire de δ déplace l'étoile de 2 δ f (2 δ sur le ciel) et l'axe optique de δ ; coma d'un
+paraboloïde W131 = θ D / (32 N²) ; donc g = D / (64 N²) par radian de déplacement de l'étoile (200/1000 : 6,1e-4 µm/″, contre
+0,0055 appris sur le SC-8), coma de champ deux fois plus forte par pixel que l'effet d'un déplacement (pixel / (32 N³)),
+même règle que pour le SCT : on amène l'étoile vers le côté épais du donut puis on recentre. Tolérance pour 0,1 λ :
+1,76 N³ µm d'écart de l'axe au foyer (0,22 mm à F/5).
+- Réglages : CollimTube (SCT, Newton) ; ScrewCalibrationNewton, ScrewPositionsNewton et CollimGainNewton gardés à part
+  (passer au Newton sur le simulateur ne touche pas à la calibration ni au gain du SC-8). Gain du Newton non appris :
+  valeur de départ d'après D et N (simulateur, sinon focale et F/D du profil de NINA, sinon 200 mm à F/5). Borne basse
+  du gain abaissée à 0,00005 µm/″.
+- Rubrique « Télescope » (nouvelle, en tête de l'onglet Collimation) : type de tube et texte d'aide (prérequis du
+  secondaire au laser ou au Cheshire, vis de blocage, tolérance, gain de départ).
+- Collimation guidée : textes des vis (schéma vu de l'arrière), étape suivante conseillée (resserrer les blocages puis
+  remesurer) ; avertissement si la coma augmente nettement après un déplacement (au-delà de 2 σ), pour les deux tubes.
+- Assistant (Newton) : à l'étape Contrôles, rappel du secondaire et des vis de blocage à desserrer ; nouvelle étape
+  « Blocage du primaire et vérification » (resserrer, recentrer, collimation guidée au seuil fin : mesure seule si le
+  blocage n'a rien décalé) ; pas de contrôle au foyer.
+- Simulateur : SimulatorSettings.ApplyTube (SCT : valeurs d'origine ; Newton : 200 mm F/5, ε 0,29, 4 × 0,5 mm) et
+  UpdateNewtonModel (coma par pixel pixel / (64 N³), coma de champ pixel / (32 N³), 1/16 de tour ≈ 0,83 mm au foyer pour
+  1000 mm, avance du miroir 1/3 mm par tour, moteur 5 µm par pas, impulsions de la monture à la même vitesse sur le
+  ciel) ; araignée : points de la pupille retirés sous les branches (optique géométrique), transmission partielle des
+  points de la pupille en optique ondulatoire (branches plus fines qu'un point) ; rubrique Source d'images : diamètre,
+  nombre et largeur des branches quand le tube est un Newton.
+- Au foyer (Barlow) et masque tri-Bahtinov : avertissement en mode Newton (pas encore calés avec l'araignée).
+- Déplacement demandé à chaque itération borné à 40 % du petit côté de l'image (les deux tubes) : sur un Newton à F/5,
+  0,6 λ de coma demanderait environ 560 px, la cible sortirait de l'image ; le reste est corrigé aux itérations suivantes.
+Tests de Fred (04/12) : 1 à 5 bons ; banc d'essai en Newton : branches de 0,5 mm, décentrement simulé 4,03 %, mesuré
+3,87 % (erreur réelle ± 0,37 % pour ± 0,31 % annoncés) ; branches de 2 mm : 3,90 % (± 0,30 % pour ± 0,32 %) : l'araignée
+ne biaise pas la mesure (écart de la moyenne de l'ordre de son incertitude, 0,13). Test 6 : étoile impossible à amener
+dans le cercle. Calibration obtenue : A 18 px, B 10 px, C 203 px, toutes vers 0,6–0,7 h (somme 231 px ≈ 1/16 de tour
+de A ; vis A à +0,060 tour, C à 0) : vis A tournée peu à peu, cran enregistré dès la première pause (18 px), puis la
+suite de A comptée pour B et C. Corrections (valables pour les deux tubes) :
+- cran de calibration accepté seulement au-delà d'un déplacement minimal : vis B et C, 40 % de celui de A ; Newton,
+  vis A, 30 % de l'effet calculé de 1/16 de tour (0,185 mm / D radian, environ 190″ pour 200 mm) ; message « continue :
+  1/16 de tour devrait la pousser d'au moins … px » ; immobilité de 2,5 s au lieu de 1,5 s ;
+- calibration refusée (l'ancienne est gardée) quand deux vis poussent l'étoile à moins de 70° l'une de l'autre
+  (ScrewCalibration.SameDirection) ; avant, elle était gardée avec un avertissement aussitôt effacé par le recentrage ;
+  le message (refus ou avertissement) reste maintenant affiché à la fin du recentrage ;
+- consigne « d'un seul geste (simulateur : un clic sur la piste, côté droit) ».
+Test 6 refait (0,3 λ) : collimation terminée en 3 itérations, 0,016 ± 0,013 λ ; effet mesuré 0,000584 µm/″ (calculé
+0,000606 : −4 %, comme au banc d'essai), retenu 0,000565. À 0,8 λ : message « Déplacement limité » jamais vu (aussitôt
+remplacé par « Encore … px »), vis B en butée de la glissière (+0,250 tour) avec encore 0,8 tour demandé, calibration de
+A à 74 px (essai aux flèches du clavier que j'avais suggéré : au-delà du minimum de 66 px, une pause suffit), texte
+« Télescope » figé à 0,00015 µm/″ (valeur de départ d'après le profil de Fred, 2000 mm à F/10, calculée à l'ouverture,
+simulateur arrêté, jamais rafraîchie). Corrections : message de déplacement limité ajouté au détail de la consigne ;
+glissières du simulateur à ± 1 tour pour le Newton (± 1/4 pour le SCT) ; texte « Télescope » rafraîchi quand le
+simulateur est choisi ou quitté et quand l'effet est appris.
+Test 6 à 0,8 λ (0,77 λ) : message « Déplacement limité à 390 px (sur 799) » affiché, collimation terminée en 5 itérations
+à 0,073 ± 0,025 λ, effet retenu 0,000552, avertissement de calibration resté affiché. Calibration encore faible (A 75 px,
+B 30 px, C 32 px, directions justes) : vis tournées de 0,021, 0,010 et 0,008 tour, pas de 1/16 : le style des glissières
+de NINA place le curseur à l'endroit du clic au lieu d'avancer de LargeChange (1/16) comme le dit l'aide du simulateur ;
+c'est sans doute aussi la cause du premier échec (et non les flèches du clavier). Correction : IsMoveToPointEnabled à
+False sur les trois glissières des vis simulées.
+Tests 7 à 10 bons (assistant : « Avant de commencer » puis « Resserre les vis de blocage », sans contrôle au foyer ;
+avertissements jaunes ; retour au SCT avec calibration et effet du SC-8 intacts ; tube gardé au redémarrage). Terminé.
+Remarque de Fred : l'aperçu clignotait avec le simulateur en Newton, étoile au point (fin de l'assistant) ; plus de
+clignotement après un changement de tube (le simulateur repart sur un donut de 60 px). Cause : à F/5 sans Barlow
+(λN/pixel = 0,7), l'étoile au point tient presque dans un pixel ; le blanc de l'étirement automatique suit au moins 90 %
+du maximum de deux pixels voisins (pour ignorer un pixel chaud), et une image sur deux le voisin de droite était sombre :
+le blanc retombait sur le fond, étiré jusqu'au blanc. Correction (FrameRenderer, aperçu) : voisin du dessous pris en
+compte aussi, et mémoire du blanc entre les images (monte aussitôt, redescend avec une constante de temps d'une seconde,
+remise à zéro si la taille de l'image change ; sans effet sur l'étirement fort du masque ni sans étirement automatique).
+Test de la correction (05/12) : l'aperçu clignote encore. Simulation en Python (étoile gaussienne σ = 0,6 px, position
+au hasard dans le pixel, scintillation ± 20 %, bruit, 300 images à 17 i/s) : blanc variant de 17 % en moyenne d'une image
+à l'autre (95e centile 51 %) avec le plus faible de deux voisins ; mémoire livrée (montée immédiate, baisse en 1 s) :
+6 % (95e centile 27 %, à cause des montées) — d'où le clignotement restant. Nouvelle correction : blanc tiré de la
+moyenne du bloc de 2 × 2 pixels le plus brillant (deuxième pixel à au moins 15 % de l'écart du plus fort au plus faible,
+pour ignorer un pixel chaud) et lissé sur une demi-seconde (StretchMemory : saut immédiat au-delà de × 1,5, repart de
+l'image après un changement de taille ou 2 s sans image) : 1,1 % (95e centile 2,7 %) pour σ = 0,6 à 1,5 px ; planète :
+même blanc qu'avant (3121 pour un maximum de 3135) ; pixel chaud seul : ignoré comme avant.
+Tests de Fred (05/12) : étoile au point en Newton, plus de clignotement ; retour au donut de 60 px, luminosité normale en
+une à deux secondes. Validé.
+Étapes suivantes prévues : mesure au foyer recalée pour une pupille de Newton avec araignée (aigrettes masquées), puis
+masque tri-Bahtinov à la taille du tube.
+AssemblyInfo.cs : les trois BOM UTF-8 en tête ramenés à un seul (inoffensifs pour le compilateur, mais inutiles).
+
+Version 1.13.0 (01/12/2026), « voie rapide Player One » (à l'essai). Tests de la 1.12.0 passés (1 à 9 : compilation,
+panneau, petite fenêtre, quatre tuiles, fenêtre déjà ouverte, Échap et croix, position, démarrage, fermeture de NINA).
+Question de Fred : compatibilité avec les caméras Player One. Elles marchaient déjà par la voie NINA (pilote Player One
+natif de NINA, poses enchaînées) ; ajout d'une voie rapide sur le modèle de la voie SVBony, écrite sans caméra (Fred n'a
+pas de Player One ; une autre personne testera). Nouveaux Core/Poa :
+- PoaSdk.cs : déclarations reprises de PlayerOneCamera.h et du wrapper C# officiel (PlayerOneCameraDLL.cs) ; énumérations
+  (erreurs 0–17, réglages 0–30 : pose en µs, gain, binning matériel, offset, limite de cadence, HQI, bande passante USB,
+  binning en somme, binning monochrome…), POACameraProperties (nom 256, id 16, entiers, pixelSize double aligné sur 8,
+  série 64, capteur 32, chemin 256, bins[8], formats[8], hardBin, pID, réservé 248), POAConfigValue (union de 8 octets :
+  int, double, booléen), POAConfigAttributes (5 entiers puis trois unions alignées sur 8, nom 64, description 128,
+  réservé 64). La DLL 64 bits s'appelle PlayerOneCamera.dll ou, dans les anciens SDK, PlayerOneCamera_x64.dll :
+  NativeLibraries renvoie l'une vers l'autre (alias), pour toujours prendre celle que NINA a chargée.
+- PoaCamera.cs : caméra ouverte par NINA = POAGetCameraState différent de « fermée » ; même nom que dans NINA (ou seule
+  caméra Player One ouverte) ; réglages lus par POAGetConfigAttributes ; journal : modèle, capteur, USB, taille, bits,
+  binnings, formats, version du SDK et de l'API, nom de la DLL.
+- PoaVideoEngine.cs : POAStartExposure(id, faux) = vidéo continue, POAGetImageData(délai = 2 × pose + 500 ms) pour chaque
+  image, POAGetDroppedImagesCount ; pose de NINA en cours arrêtée au départ ; état de NINA lu et noté au journal
+  (binning, format, taille, position, pose, gain, bande passante, limite de cadence, binning en somme, binning
+  monochrome), rétabli à la fin ; avant la vidéo : limite de cadence 0, binning en moyenne, binning gardé en Bayer ;
+  zone : binning, format, origine (0 ; 0), taille, position (le binning change la zone) ; gain, pose (entier ou réel
+  selon le SDK) et bande passante à chaud, et si le SDK répond « pose en cours » : arrêt, réglage, reprise.
+Fenêtre Acquisition : recherche ZWO, puis SVBony, puis Player One ; raison donnée pour chaque SDK chargé quand aucune
+voie rapide ne convient (NINA charge souvent plusieurs SDK) ; « SDK Player One en mode vidéo (à l'essai) » ; curseur USB
+avec les bornes du SDK ; ni haute vitesse ni gamma de caméra (absents du SDK). La case « Voie rapide » existante sert
+de repli (voie NINA). LISEZMOI, descriptions et AvantInstallation.txt citent Player One.
+
 Version 1.12.0 (29/11/2026), « fenêtre de lancement ». Demande de Fred : dans le panneau de l'onglet Acquisition, ne
 garder que la tuile « Ouvrir Pianeta » ; elle ouvre une petite fenêtre à quatre tuiles (Acquisition / Collimation,
 Empilement, Dérotation, Traitement), et un clic sur l'une d'elles referme la petite fenêtre et ouvre la fenêtre

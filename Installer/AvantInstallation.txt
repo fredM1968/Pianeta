@@ -11,7 +11,8 @@ Après l'installation :
 2. Dans l'onglet Acquisition de NINA, affiche le panneau Pianeta (icône en forme de planète à anneau, dans la barre
    du haut), puis clique sur la tuile « Ouvrir Pianeta » : une petite fenêtre propose Acquisition / Collimation,
    Empilement, Dérotation et Traitement. Clique sur « Acquisition / Collimation ».
-3. Clique sur « Démarrer l'aperçu ». Les caméras ZWO et SVBony passent par la voie rapide (vidéo du SDK) ;
+3. Clique sur « Démarrer l'aperçu ». Les caméras ZWO, SVBony, Player One et de la famille ToupTek
+   (Altair, ToupTek, Omegon, RisingCam, OGMA, MallinCam) passent par la voie rapide (vidéo du SDK) ;
    les autres caméras passent par NINA, plus lentement.
 4. Les tuiles « Empilement », « Dérotation » et « Traitement » de la même petite fenêtre ouvrent les fenêtres
    d'empilement des vidéos SER/AVI, de dérotation et de traitement des images. Elles n'ont pas besoin de caméra.
